@@ -4,9 +4,10 @@
 
 ## Requirements
 
-* Android Studio Narwhal 3 Feature Drop (2025.1.3) or newer — the first release that supports the project's
-  Android Gradle Plugin 8.13
+* Android Studio Panda 2 (2025.3.2) or newer — the first release that supports the project's Android Gradle
+  Plugin 9.1
 * JDK 17 to run Gradle
+* A device or emulator on Android 7.0 (API 24) or newer
 
 ## Installation
 
@@ -39,9 +40,11 @@ The full guide, ordered so each step leaves your project compiling, is part of t
 ## Examples
 
 * Map
-  * Levels - Switches indoor levels, outlines a 100 m radius with a style layer, and restores map state across recreation
+  * Levels - Switches indoor levels with the SDK's levels rail, outlines a 100 m radius with a style layer, and restores map state across recreation
   * Points of interest - Filters POIs by tag, hides and shows them, selects them, and lists them by distance or travel time
   * Navigation - Navigates between two points long-pressed on the map, reporting progress along the way
+  * Itinerary planner - Plans an itinerary with the SDK's itinerary form, then navigates the previewed route; the map's points of interest, nearest first, open the form towards one
+  * Itinerary planner (Compose) - Plans an itinerary on a map with no location source, so both ends are picked on the map, or the destination in the list of its points of interest
   * Map in Compose - The map on its own in Compose — camera state that survives rotation, and the user's position read off the loaded view. The only sample that needs no other Wemap module
   * Custom credits - Overrides the credits bottom sheet, restyles the credits button, and sets up accessibility
 
