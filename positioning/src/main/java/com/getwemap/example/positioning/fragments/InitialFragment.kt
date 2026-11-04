@@ -12,6 +12,7 @@ import androidx.navigation.fragment.findNavController
 import com.getwemap.example.common.Constants
 import com.getwemap.example.common.SessionViewModel
 import com.getwemap.example.common.multiline
+import com.getwemap.example.positioning.Config
 import com.getwemap.example.positioning.R
 import com.getwemap.example.positioning.databinding.FragmentInitialBinding
 import com.getwemap.sdk.core.CoreSession
@@ -98,7 +99,7 @@ class InitialFragment : Fragment() {
 
         request = lifecycleScope.launch {
             runCatching {
-                CoreSession.create(requireContext(), id, Constants.TOKEN)
+                CoreSession.create(requireContext(), id, Constants.TOKEN, Config.makeSessionConfig(requireContext()))
             }.onSuccess {
                 showMap(it)
             }.onFailure {

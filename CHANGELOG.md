@@ -10,6 +10,52 @@ named after the SDK release they shipped with; those older than 1.0.0-beta.1 car
 
 ## [Unreleased]
 
+## [2026.11.0](https://github.com/wemap/wemap-sdk-sample-apps-android/releases/tag/2026.11.0)
+
+### Added
+
+* Examples: a *Report usage analytics* switch in every app's settings, reading `SessionConfig.isAnalyticsEnabled`
+  for the next map loaded
+* Sample(Map): the *Itinerary planner* lists the map's points of interest in a sheet along the bottom
+  * on Views, nearest first by route from the user; picking one with the form closed opens the form towards it
+  * in Compose, by name — that screen has no location source; picking one makes it the form's destination
+* Sample(Map): in both *Itinerary planner* screens, either end of the form can be filled by typing a point of
+  interest's name
+
+### Changed
+
+* Examples: every sample app needs Android 7.0 (API 24), as the SDKs now do, and builds on AndroidX Navigation
+  2.10.2
+* Examples: the sample apps build on Android Gradle plugin 9.1.1, Gradle 9.3.1 and Kotlin 2.3.21, the SDKs'
+  floors, and exclude MapLibre's `android-sdk` from the annotation plugin, which would otherwise duplicate the
+  map's MapLibre
+* Sample(Map): the map screens draw the map under the navigation bar and the side bars, as they already did under
+  the status bar, with their controls, the compass and the attribution kept clear of them — on a tablet or an
+  unfolded foldable the taskbar no longer leaves a bare band below the map
+* Sample(Map+Pos[VPS Local]): an SDK error's text, on screen and in the recorded session, is its underlying
+  cause's, now that the source wraps unexpected failures in `VpsLocalLocationSourceError.Unknown`
+
+### Fixed
+
+* Sample(Pos, Pos+AR): the session settings had no effect — both apps created their session from a default
+  `SessionConfig()` instead of the settings screen's values
+* Sample(Map): in both *Itinerary planner* screens, the itinerary form keeps its width when it would reach the
+  levels rail, and is drawn over it — it used to narrow, which made it jump whenever a field's list of points of
+  interest came up
+* Sample(Map): in landscape, the *Itinerary planner (Compose)* levels rail no longer sits under the camera cutout
+* Sample(Map): widgets at the bottom of a map screen kept a navigation bar's height of extra room above it — the
+  activity padded its content clear of the bar and still told the screens below the bar was there, and after
+  the keyboard had opened and closed it told them again
+* Sample(Map): leaving the *POIs* sample leaked its map view — the POI manager was kept in an activity-scoped
+  ViewModel
+
+### Dependencies
+
+* [Wemap SDKs 1.0.0-beta.2](https://github.com/wemap/wemap-sdk-sample-apps-android/blob/main/SDK_CHANGELOG.md#100-beta2),
+  from 1.0.0-beta.1
+* [Map widgets 0.2.0](https://github.com/wemap/wemap-sdk-sample-apps-android/blob/main/WIDGETS_CHANGELOG.md#020),
+  from 0.1.0
+
 ## [2026.10.0](https://github.com/wemap/wemap-sdk-sample-apps-android/releases/tag/2026.10.0)
 
 ### Added

@@ -13,8 +13,8 @@
 
     </com.getwemap.sdk.map.WemapMapView>
     <!--
-      Every control this screen floats over the map, in one container so the transparent app bar is cleared
-      **once** — `insetOverlayBelowTransparentAppBar()` pads this view, and everything inside it is clear.
+      Every control this screen floats over the map, in one container so the app bar and the system bars
+      are cleared **once** — `insetOverlayClearOfBars()` pads this view, and everything inside it is clear.
       Without the grouping each control needs its own call, which is what this pattern replaces.
     -->
     <androidx.constraintlayout.widget.ConstraintLayout

@@ -1,21 +1,21 @@
 [versions]
-wemap = "1.0.0-beta.1"
+wemap = "1.0.0-beta.2"
 # The offline VPS module publishes with the base SDKs but under a version of its own: its whole public
 # API is `@AlphaVpsLocalApi` and does not follow semantic versioning, so it keeps an `-alpha.N` suffix.
-wemapVpsLocal = "1.0.0-alpha.4"
+wemapVpsLocal = "1.0.0-alpha.5"
 # The map widgets are on a `0.x` version line of their own: any release may change their API. Each release is
 # built against one Wemap SDKs release, which `wemap` above stays on.
-wemapWidgets = "0.1.0"
+wemapWidgets = "0.2.0"
 
 # plugins
-androidGradlePlugin = "8.13.2"
-# The SDK's consumer floor. `com.getwemap.sdk:core` re-exposes kotlinx-serialization 1.11.0 through `api`,
-# and reading that artifact's metadata needs a 2.2 compiler, so anything below this fails to resolve it.
-kotlin = "2.2.21"
+androidGradlePlugin = "9.1.1"
+# The SDK's consumer floor. `com.getwemap.sdk:core` re-exposes kotlinx-serialization 1.12.0 through `api`,
+# and reading that artifact's metadata needs a 2.3 compiler, so anything below this fails to resolve it.
+kotlin = "2.3.21"
 
 # sdk levels
 compileSdk = "37"
-minSdk = "23"
+minSdk = "24"
 targetSdk = "37"
 
 # dependencies
@@ -24,7 +24,7 @@ appcompat = "1.8.0"
 coreKtx = "1.18.0"
 fragmentKtx = "1.9.0"
 material = "1.14.0"
-navigationFragmentKtx = "2.9.8"
+navigationFragmentKtx = "2.10.2"
 preferenceKtx = "1.2.1"
 composeBom = "2026.06.01"
 activityCompose = "1.13.0"

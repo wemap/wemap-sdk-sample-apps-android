@@ -16,10 +16,10 @@ import androidx.navigation.fragment.findNavController
 import com.getwemap.example.common.Constants
 import com.getwemap.example.common.SessionViewModel
 import com.getwemap.example.common.multiline
+import com.getwemap.example.positioning.ar.Config
 import com.getwemap.example.positioning.ar.R
 import com.getwemap.example.positioning.ar.databinding.FragmentInitialBinding
 import com.getwemap.sdk.core.CoreSession
-import com.getwemap.sdk.core.configs.SessionConfig
 import com.getwemap.sdk.core.helpers.Logger
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Job
@@ -63,7 +63,7 @@ class InitialFragment : Fragment(), MenuProvider {
 
         request = lifecycleScope.launch {
             runCatching {
-                CoreSession.create(requireContext(), id, Constants.TOKEN, SessionConfig())
+                CoreSession.create(requireContext(), id, Constants.TOKEN, Config.makeSessionConfig(requireContext()))
             }.onSuccess {
                 println("Created session - $it")
                 sessionViewModel.replace(it)

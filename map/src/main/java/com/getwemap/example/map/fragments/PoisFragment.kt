@@ -5,17 +5,18 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
-import androidx.fragment.app.activityViewModels
+import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.multiline
 import com.getwemap.example.map.databinding.FragmentPoisBinding
-import com.getwemap.example.map.insetOverlayBelowTransparentAppBar
+import com.getwemap.example.map.insetOverlayClearOfBars
 import com.getwemap.sdk.core.awaitLoaded
 import com.getwemap.sdk.core.model.entities.Coordinate
 import com.getwemap.sdk.core.model.entities.Levels
 import com.getwemap.sdk.core.model.entities.PointOfInterest
-import com.getwemap.sdk.core.poi.TagMatchMode
+import com.getwemap.sdk.core.poi.PointOfInterestTagFilter
 import com.getwemap.sdk.map.WemapMapView
+import com.getwemap.sdk.map.poi.MapPointOfInterestManager
 import com.google.android.material.snackbar.Snackbar
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
@@ -31,6 +32,12 @@ class PoisFragment : MapFragment() {
 
     override val mapView get() = binding.mapView
     override val levelsSwitcher get() = binding.levelsSwitcher
+
+    /**
+     * Read by [PoisListFragment], shown as this fragment's child so it never outlives the map. Never stash it in
+     * [PoisViewModel]: the manager holds the map view, and a ViewModel outlives the view.
+     */
+    val poiManager: MapPointOfInterestManager get() = pointOfInterestManager
 
     private val buttonApplyFilter get() = binding.applyFilter
     private val buttonRemoveFilters get() = binding.removeFilters
@@ -49,7 +56,7 @@ class PoisFragment : MapFragment() {
     private var _circleManager: CircleManager? = null
     private val circleManager get() = _circleManager!!
 
-    private val viewModel: PoisViewModel by activityViewModels()
+    private val viewModel: PoisViewModel by viewModels()
 
     private var hiddenPoi: PointOfInterest? = null
     private var simulatedUserPosition: Circle? = null
@@ -65,7 +72,7 @@ class PoisFragment : MapFragment() {
 
         // One call for the whole screen: the app bar floats over the map, and every control this screen
         // puts over it lives in `overlay`.
-        binding.overlay.insetOverlayBelowTransparentAppBar()
+        binding.overlay.insetOverlayClearOfBars()
 
         lifecycleScope.launch {
             runCatching {
@@ -79,14 +86,13 @@ class PoisFragment : MapFragment() {
         }
 
         buttonApplyFilter.setOnClickListener {
-            if (pointOfInterestManager.filterByTags(listOf("53003", "53014"), TagMatchMode.AND)) {
-                buttonApplyFilter.isEnabled = false
-                buttonRemoveFilters.isEnabled = true
-            }
+            pointOfInterestManager.tagFilter = PointOfInterestTagFilter.allOf(listOf("53003", "53014"))
+            buttonApplyFilter.isEnabled = false
+            buttonRemoveFilters.isEnabled = true
         }
 
         buttonRemoveFilters.setOnClickListener {
-            pointOfInterestManager.removeFilters()
+            pointOfInterestManager.tagFilter = null
             buttonApplyFilter.isEnabled = true
             buttonRemoveFilters.isEnabled = false
         }
@@ -148,8 +154,6 @@ class PoisFragment : MapFragment() {
 
             return@addOnMapLongClickListener true
         }
-
-        viewModel.poiManager = mapView.pointOfInterestManager
     }
 
     override fun onStart() {
@@ -207,7 +211,7 @@ class PoisFragment : MapFragment() {
             sortingType = type
         }
         val overlay = PoisListFragment()
-        overlay.show(parentFragmentManager, null)
+        overlay.show(childFragmentManager, null)
     }
 
     private fun showHiddenPoi() {

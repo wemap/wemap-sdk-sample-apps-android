@@ -9,7 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.map.GlobalOptions
 import com.getwemap.example.common.multiline
 import com.getwemap.example.map.databinding.FragmentNavigationBinding
-import com.getwemap.example.map.insetOverlayBelowTransparentAppBar
+import com.getwemap.example.map.insetOverlayClearOfBars
 import com.getwemap.sdk.core.awaitLoaded
 import com.getwemap.sdk.core.model.entities.Coordinate
 import com.getwemap.sdk.core.model.entities.Levels
@@ -72,7 +72,7 @@ class NavigationFragment : MapFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         // One call for the whole screen, on the container holding its overlay controls.
-        binding.overlay.insetOverlayBelowTransparentAppBar()
+        binding.overlay.insetOverlayClearOfBars()
 
         buttonStartNavigation.setOnClickListener { startNavigation() }
         buttonStopNavigation.setOnClickListener { stopNavigation() }

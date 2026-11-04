@@ -13,7 +13,8 @@ import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.map.SessionViewModel
 import com.getwemap.example.map.R
 import com.getwemap.example.map.databinding.FragmentCustomCreditsBinding
-import com.getwemap.example.map.insetOverlayBelowTransparentAppBar
+import com.getwemap.example.map.insetOrnamentsClearOfBars
+import com.getwemap.example.map.insetOverlayClearOfBars
 import com.getwemap.sdk.core.awaitLoaded
 import com.getwemap.sdk.map.MapSession
 import com.google.android.material.color.MaterialColors
@@ -41,7 +42,7 @@ class CustomCreditsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         // One call for the whole screen: both overlay buttons live in `overlay`.
-        binding.overlay.insetOverlayBelowTransparentAppBar()
+        binding.overlay.insetOverlayClearOfBars()
 
         // The session was created in InitialFragment and shared via the activity-scoped ViewModel.
         session = sessionViewModel.session!!
@@ -86,6 +87,8 @@ class CustomCreditsFragment : Fragment() {
         // put a button of its own.
         uiSettings.compassGravity = Gravity.BOTTOM or Gravity.END
         uiSettings.setCompassMargins(0, 0, margin, margin)
+        // After the placement above, which it adds the bars to.
+        mapView.insetOrnamentsClearOfBars()
 
         mapView.creditsButton?.let { styleAsOverlayButton(it) }
     }

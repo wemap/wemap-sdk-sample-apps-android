@@ -5,6 +5,131 @@ This log covers the **Wemap SDKs for Android** the sample apps depend on. The sa
 
 ---
 
+## 1.0.0-beta.2
+
+### Breaking changes
+
+**Coming from `1.0.0-beta.1`, these stop your project compiling; the
+[migration guide](https://developers.getwemap.com/docs/android-native/1.x/migration-v1) covers each one.**
+
+* SDKs: every public `Boolean` reads as a statement about what owns it, see *Migrating to v1*
+  * Core: `SessionConfig`'s `itineraryRecalculationEnabled`, `userLocationProjectionOnItineraryEnabled` and
+    `userLocationProjectionOnGraphEnabled` → `isItineraryRecalculationEnabled`,
+    `isUserLocationProjectionOnItineraryEnabled` and `isUserLocationProjectionOnGraphEnabled`
+  * Core: `NavigationOptions.stopWhenArrivedAtDestination` → `stopsWhenArrivedAtDestination`
+  * Core: `SimulationOptions.inLoop` → `repeats`, `restartDelay` → `repeatDelay`, `simulateAttitude` →
+    `simulatesAttitude`
+  * Core: `UseTags.active` → `isActive`, `clickable` → `isClickable`
+  * Map: `MapViewConfig.switchLevelsAutomaticallyOnUserMovements` → `switchesLevelsAutomaticallyOnUserMovements`
+  * Map: `UserLocationViewStyles.pulseEnabled` → `isPulseEnabled`
+  * GeoAR: `ARPointOfInterestManager.lookAtCamera` → `looksAtCamera`
+  * Pos(VPS): `VpsControllerConfig.useGrayscaleImageForVps` → `usesGrayscaleImageForVps`, `useJpgImageForVps` →
+    `usesJpgImageForVps`
+  * Pos(VPS): `UserLocalizationUpdate.backgroundScan` → `isFromBackgroundScan`
+* Core: `Tag`, `UseTags`, `Category`, `ItineraryInfo` and `NavigationInstructions` are built by the SDK only —
+  their constructors and `copy()` are no longer public, see *Migrating to v1*
+* Core: `PointOfInterestManager.filterByTag`, `filterByTags`, `removeFilters()` and `TagMatchMode` removed — use
+  `tagFilter`, see *Migrating to v1*
+* SDKs: every module needs `minSdk` 24 (Android 7.0) — only GeoAR, GeoAR(Compose), Pos(VPS) and Pos(VPS Local)
+  did before
+* SDKs: an app needs Kotlin 2.3 or newer to compile against the SDKs, instead of 2.2
+* SDKs: an app needs Android Gradle plugin 9.1 or newer to build with the SDKs, instead of 8.13
+* Map+GeoAR: `addPoi`, `addPois`, `removePoi` and `removePois` are on `ARPointOfInterestManager` only — the map
+  never drew custom POIs, and reported success anyway
+
+### Added
+
+* SDKs: the SDKs send usage analytics to Wemap — opt out with `SessionConfig.isAnalyticsEnabled`
+* Core: `PointOfInterestManager.tagFilter`, one `PointOfInterestTagFilter` combining tags with nested `all` and
+  `any`, which replaces the previous one and also applies to POIs added later; a selected POI stays drawn whatever
+  the filter
+* Core: `Tag.isFeatured`, whether the map's editor features the tag
+* Docs: *Declaring Data Safety*, what to declare in Google Play's Data safety form for the data the SDKs send to
+  Wemap
+* Core: `PointOfInterest.creationDate` and `PointOfInterest.modificationDate`, when the POI was created and last
+  edited on the Wemap platform, in Unix epoch milliseconds
+* Core: `PointOfInterestManager.visibilityUpdates` and `getVisiblePois()` — the POIs shown, minus those hidden or
+  filtered out, each time that set changes
+* Pos(VPS): `VpsARCoreLocationSourceError.CameraAccessDenied`, reported on `errors` when `start()` is called
+  without camera access — the source stays stopped, and `start()` works once the user grants access
+* Pos(VPS Local): `VpsLocalLocationSourceError`, with `CameraAccessDenied`, reported on `errors` when `start()` is
+  called without camera access — the source stays stopped, and `start()` works once the user grants access
+
+### Changed
+
+* Pos(VPS Local): `com.getwemap.sdk.positioning:wemap-vps-local` is `1.0.0-alpha.5` — still on its own
+  `-alpha.N` version, so update it by that version
+* Core: itineraries are requested from `routing.getwemap.com`, the routing service's canonical hostname — an app
+  that restricts outgoing hosts must allow it
+* Core+Pos(VPS): VPS requires an HTTPS endpoint — on a map without one, `isVpsEnabled` is `false` and
+  `VpsARCoreLocationSource` throws its no-endpoint `IllegalArgumentException`
+* SDKs: the AARs are minified with R8 — internal classes and members are renamed, so a stack trace through the
+  SDK's internals reads as obfuscated names; send it to Wemap as your crash reporter shows it, with the SDK
+  version, and it is decoded on our side
+* Pos(VPS Local): `errors` emits only `VpsLocalLocationSourceError` — a failure emitted as-is before arrives
+  wrapped in `VpsLocalLocationSourceError.Unknown`, as its `cause`
+
+### Fixed
+
+* Docs: *Migrating to v1*'s list of what changed since `1.0.0-beta.1` missed three things that stop a project
+  compiling — the Kotlin 2.3, AGP 9.1 and `minSdk` 24 floors, excluding MapLibre's `android-sdk` from its plugins,
+  and custom POIs moving to `ARPointOfInterestManager`
+* Core: network requests were written to Logcat in release builds, map access token and user position included —
+  they are now logged only at `Logger.level = Log.VERBOSE`, with the token redacted
+* Core: `GeoJsonItinerarySerializer` encoded an itinerary as a JSON string instead of a GeoJSON
+  `FeatureCollection`, which it could not decode back
+* Core: navigating a very long itinerary froze the app for tens of seconds at the first location update after
+  navigation started, and blocked it for most of every second after that
+* GeoAR: on a very long itinerary, starting AR navigation blocked the app for several seconds, and walking blocked it
+  for most of every second — the route is now prepared off the main thread and the arrows near the user found
+  without measuring the whole route
+* Map: apps were hidden on Google Play from every device without Vulkan, API 23 included, and the map crashed on
+  them — the map now renders with OpenGL ES there, and with Vulkan where the device supports it
+* Map: a building that lists one level id twice offered that level twice in `Building.levels`, so stepping
+  `activeLevelIndex` could land on the same floor — each id now appears once
+* GeoAR(Compose): removing `WemapGeoAR` from composition while the screen stayed resumed left an invisible window
+  on the Activity until it was destroyed
+* Pos(VPS): `distanceToVpsCoverageFrom(coordinate)` no longer reports a point inside the VPS coverage as outside
+  it when the coverage has overlapping areas
+* Pos(VPS): on an escalator, with conveyor positions extrapolation on, the user's position slowed down along the
+  ride and stopped short of its end — it now moves at a steady pace and arrives at the escalator's exit
+* Pos(VPS): when ARCore could not start its session — no camera access, ARCore missing or the device unsupported
+  — `start()` or `bind()` threw and crashed an app that did not catch it; the failure now arrives on `errors`
+* Pos(VPS Local): started without camera access, the source retried the camera every few seconds for as long as
+  it ran, and reported nothing on `errors`
+* Pos(VPS Local): an app built with R8 minification crashed at launch as soon as it packaged the module, in
+  WorkManager's start-up
+
+### Security
+
+* Pos(VPS Local): Guava (brought in by LiteRT and CameraX) 33.5.0-android -> 33.7.2-android, past a
+  Java-deserialization memory exhaustion (CVE-2026-102554) that the module never reaches
+
+### Dependencies
+
+* All
+  * Kotlin 2.4.20 -> 2.4.21, and `kotlin-stdlib` 2.2.21 -> 2.3.21
+  * AndroidX Core `core-ktx` 1.18.0 -> `core` 1.19.1, which now carries the Kotlin extensions
+* Core
+  * kotlinx-serialization 1.11.0 -> 1.12.0
+* Core, GeoAR
+  * OkHttp 5.5.0 -> 5.5.1
+* Map
+  * AndroidX Lifecycle 2.10.0 -> 2.11.0
+  * MapLibre `android-sdk` 13.6.0 -> `android-sdk-vulkan-opengl` 13.7.1. A MapLibre plugin that depends on
+    `android-sdk` (`android-plugin-annotation-v9` does) now needs it excluded — see
+    [Choosing a renderer](https://developers.getwemap.com/docs/android-native/1.x/mapsdk-getting-started#choosing-a-renderer).
+    13.7.1 also extends MapLibre's Vulkan workaround for `VK_ERROR_DEVICE_LOST` on Adreno 600 series GPUs to all
+    textures
+* Map(Compose), GeoAR(Compose)
+  * Compose BOM 2026.06.01 -> 2026.09.00 (Compose 1.12.1)
+* Pos(VPS)
+  * ARCore 1.56.0 -> 1.57.0
+* Pos(VPS Local)
+  * WorkManager (`androidx.work:work-runtime`, brought in by LiteRT) 2.9.1 -> 2.12.0, and with it Room 2.5.0 -> 2.7.0
+  * LiteRT 2.1.5 -> 2.3.2, which now arrives as two artifacts, `litert` and `litert-api`; its GPU accelerator
+    library, which the module never used, is no longer packaged
+
 ## 1.0.0-beta.1
 
 **This is a pre-release.** Depend on it by its exact version, `1.0.0-beta.1`. The offline VPS module

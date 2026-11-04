@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.getwemap.example.map.LocationSourceType
 import com.getwemap.example.map.Config
-import com.getwemap.example.map.insetCompassBelowTransparentAppBar
+import com.getwemap.example.map.insetOrnamentsClearOfBars
 import com.getwemap.sdk.core.model.entities.Coordinate
 import com.getwemap.sdk.map.MapSession
 import com.getwemap.sdk.map.WemapMapView
@@ -81,9 +81,9 @@ fun ComposeMapScreen(
             config = mapViewConfig,
             cameraPositionState = cameraState,
             onLoaded = { view ->
-                // The compass lives inside the map, so the transparent app bar it would otherwise sit under is
-                // cleared on its own margins rather than by a modifier.
-                view.insetCompassBelowTransparentAppBar()
+                // The compass and attribution live inside the map, so the bars they would otherwise sit under are
+                // cleared on their own margins rather than by a modifier.
+                view.insetOrnamentsClearOfBars()
                 mapView = view
             },
             onFailed = { loadError = it }
@@ -96,12 +96,12 @@ fun ComposeMapScreen(
                 .align(Alignment.TopCenter)
                 // The app bar floats over the map and is reported as part of this content's top inset, so one
                 // call on the overlay clears both it and the status bar — the map itself is meant to be up
-                // there and is deliberately not padded (see `insetOverlayBelowTransparentAppBar`).
+                // there and is deliberately not padded (see `insetOverlayClearOfBars`).
                 .safeDrawingPadding()
                 .padding(16.dp)
         )
 
-        SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
     }
 
     LaunchedEffect(mapView) {

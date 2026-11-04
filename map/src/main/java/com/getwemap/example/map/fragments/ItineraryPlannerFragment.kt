@@ -8,8 +8,13 @@ import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,11 +28,13 @@ import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.R as CommonR
 import com.getwemap.example.common.map.GlobalOptions
 import com.getwemap.example.common.multiline
-import com.getwemap.example.map.compose.CardAndRail
 import com.getwemap.example.map.databinding.FragmentItineraryPlannerBinding
-import com.getwemap.example.map.insetOverlayBelowTransparentAppBar
+import com.getwemap.example.map.R
+import com.getwemap.example.map.insetOverlayClearOfBars
+import com.getwemap.example.map.liftBottomOrnaments
 import com.getwemap.sdk.core.awaitLoaded
 import com.getwemap.sdk.core.model.entities.Itinerary
+import com.getwemap.sdk.core.model.entities.PointOfInterest
 import com.getwemap.sdk.core.model.services.ItinerarySearchRules
 import com.getwemap.sdk.core.navigation.manager.NavigationEvent
 import com.getwemap.sdk.map.WemapMapView
@@ -40,6 +47,12 @@ import com.getwemap.sdk.map.widgets.itinerary.rememberItineraryFormState
 import com.getwemap.sdk.map.widgets.levels.LevelsSwitcher
 import com.getwemap.sdk.map.widgets.levels.LevelsSwitcherView
 import com.getwemap.sdk.map.widgets.levels.rememberLevelsSwitcherState
+import com.getwemap.sdk.map.widgets.pois.PointOfInterestListSorting
+import com.getwemap.sdk.map.widgets.pois.PointOfInterestSheet
+import com.getwemap.sdk.map.widgets.pois.PointOfInterestSheetDetent
+import com.getwemap.sdk.map.widgets.pois.PointOfInterestSheetState
+import com.getwemap.sdk.map.widgets.pois.rememberPointOfInterestListState
+import com.getwemap.sdk.map.widgets.pois.rememberPointOfInterestSheetState
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
@@ -57,14 +70,20 @@ import org.maplibre.android.location.modes.RenderMode
  * about navigation between long-pressed annotations. iOS splits its samples the same way,
  * `ItineraryPlannerViewController` beside `NavigationViewController`.
  *
- * The form and the levels rail are composed into one `ComposeView` rather than placed as the widgets' `View`
- * hosts, so that [CardAndRail] can keep the card out from under the rail on a small phone — the arrangement
- * `ItineraryFormView`, which places its card inside itself, cannot express.
+ * The map's points of interest are listed in a sheet along the bottom, nearest first by route from the user, with
+ * the buttons above it as on iOS.
+ * Picking one with the form closed opens the form towards it — the other way in, beside a point of interest
+ * selected on the map and *Plan itinerary*. With the form open, the pick replaces its destination.
  *
- * **Known limitation: on a small phone in landscape the card covers the button row.** At 568×320dp the card
- * reaches almost to the bottom edge, over *Start navigation* — which is enabled only once the form has drawn an
- * itinerary, so exactly while the card is up — and dismissing the form clears the previewed itinerary with it.
- * Left as is for now; [CardAndRail] keeps the card clear of the rail only, not of the row.
+ * The form, the levels rail and the sheet are composed into one `ComposeView` rather than placed as the widgets'
+ * `View` hosts, because the sheet collapses while an end is being picked, and that reads the form's state as it
+ * changes — `ItineraryFormView.state` is assigned after its composition, so a View screen cannot follow it.
+ *
+ * **Known limitation: on a short screen the card covers the levels rail and the button row.** On a 360×640dp
+ * phone the resting card reaches the rail, and with a field's list of points of interest up it does on any phone;
+ * at 568×320dp in landscape it reaches almost to the bottom edge, over *Start navigation* — which is enabled only
+ * once the form has drawn an itinerary, so exactly while the card is up. The card keeps its width and is drawn
+ * over the rail, as on iOS; a side panel arranging them for wide and short screens is left for later.
  */
 class ItineraryPlannerFragment : MapFragment() {
 
@@ -100,6 +119,9 @@ class ItineraryPlannerFragment : MapFragment() {
     /** The presented form's state, for the wheelchair switch *Start navigation* carries forward. */
     private var formState: ItineraryFormState? = null
 
+    /** The points-of-interest sheet's state, collapsed when a pick opens the form. */
+    private var sheetState: PointOfInterestSheetState? = null
+
     private var _binding: FragmentItineraryPlannerBinding? = null
     private val binding get() = _binding!!
 
@@ -114,7 +136,7 @@ class ItineraryPlannerFragment : MapFragment() {
 
         // One call for the whole screen. `planner` is deliberately outside `overlay`: it takes the map's bounds
         // so its picker pin marks the map's centre, and insets its card and rail itself.
-        binding.overlay.insetOverlayBelowTransparentAppBar()
+        binding.overlay.insetOverlayClearOfBars()
 
         binding.planner.apply {
             // Disposed with the view lifecycle rather than on detach, which comes after the map has torn itself
@@ -150,6 +172,8 @@ class ItineraryPlannerFragment : MapFragment() {
             }
         }
 
+        // Clear of the collapsed sheet, which spans the map's bottom edge.
+        mapView.liftBottomOrnaments(by = R.dimen.poi_sheet_bar_clearance)
         loadedMapView = mapView
         observeNavigationManager()
         updateUI()
@@ -199,23 +223,53 @@ class ItineraryPlannerFragment : MapFragment() {
         } else {
             null
         }
-        SideEffect { formState = state }
+        val sheet = rememberPointOfInterestSheetState()
+        SideEffect {
+            formState = state
+            sheetState = sheet
+        }
+        // The pin marks the centre of the map, which an open sheet would cover.
+        LaunchedEffect(state?.pickedRole) {
+            if (state?.pickedRole != null) {
+                sheet.animateTo(PointOfInterestSheetDetent.COLLAPSED)
+            }
+        }
 
         Box(modifier = Modifier.fillMaxSize()) {
-            val inset = dimensionResource(CommonR.dimen.overlay_inset)
-            CardAndRail(
-                card = { state?.let { ItineraryForm(state = it, onClose = ::dismissItineraryForm) } },
-                rail = {
-                    LevelsSwitcher(
-                        state = rememberLevelsSwitcherState(mapView.buildingManager, mapView.locationManager)
-                    )
-                },
-                spacing = inset,
+            // Each placed on its own, the card drawn over the rail where they meet and keeping its width, as on
+            // iOS; a side panel arranging the two for wide and short screens is left for later.
+            Box(
                 // `InitialActivity` folds its transparent app bar into the inset it dispatches, so this clears
-                // the bar as well as the system bars.
-                modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(inset)
-            )
+                // the bar as well as the system bars. The cutout too, which sits beside the rail in landscape. Not
+                // the keyboard, as `safeDrawing` would: it would squeeze the card into the room above it, where the
+                // form instead keeps its size and lets the keyboard cover the end of its list.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                    .padding(dimensionResource(CommonR.dimen.overlay_inset))
+            ) {
+                LevelsSwitcher(
+                    state = rememberLevelsSwitcherState(mapView.buildingManager, mapView.locationManager),
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
+                state?.let {
+                    ItineraryForm(
+                        state = it,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        onClose = ::dismissItineraryForm
+                    )
+                }
+            }
             state?.let { MapPointPickerPin(state = it, modifier = Modifier.align(Alignment.Center)) }
+
+            // Last, so it draws over the rail and the form, as iOS's presented sheet does: fully open, its search
+            // field is where they are. A pick collapses it, which uncovers the form. Over the buttons too, because
+            // the layout stacks this `ComposeView` above `overlay`.
+            PointOfInterestSheet(
+                state = rememberPointOfInterestListState(mapView, PointOfInterestListSorting.GRAPH_DISTANCE),
+                sheetState = sheet,
+                onSelect = ::onPointOfInterestPicked
+            )
         }
     }
 
@@ -223,10 +277,33 @@ class ItineraryPlannerFragment : MapFragment() {
         // The livemap way in: a user who already picked a point of interest is asking for directions *to it*,
         // so the selection seeds the end instead of being asked for again.
         seededDestination = pointOfInterestManager.getSelectedPoi()?.let {
-            ItineraryEndpoint(it.name, it.coordinate)
+            ItineraryEndpoint(it)
         }
         isPlanning = true
         updateUI()
+    }
+
+    /**
+     * A row picked in the sheet: the form's destination. With the form closed it opens the form towards that point
+     * of interest; open, it replaces the destination and keeps the origin.
+     */
+    private fun onPointOfInterestPicked(poi: PointOfInterest) {
+        if (navigationManager.hasActiveNavigation) {
+            val text = "Stop the navigation to plan a route to ${poi.name}"
+            Snackbar.make(mapView, text, Snackbar.LENGTH_LONG).multiline().show()
+            return
+        }
+        val destination = ItineraryEndpoint(poi)
+        val form = formState
+        if (isPlanning && form != null) {
+            // On the state rather than through `seededDestination`, which only seeds the form as it appears.
+            form.setEndpoint(destination, ItineraryEndpoint.Role.DESTINATION)
+        } else {
+            seededDestination = destination
+            isPlanning = true
+            updateUI()
+        }
+        lifecycleScope.launch { sheetState?.animateTo(PointOfInterestSheetDetent.COLLAPSED) }
     }
 
     private fun dismissItineraryForm() {

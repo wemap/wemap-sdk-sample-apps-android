@@ -47,13 +47,15 @@ object Config {
         val prefs = AppPreferences.get(context)
         return SessionConfig(
             prefs
-                .getBoolean(PreferenceKey.ITINERARY_RECALCULATION_ENABLED, true),
+                .getBoolean(PreferenceKey.IS_ITINERARY_RECALCULATION_ENABLED, true),
             prefs
-                .getBoolean(PreferenceKey.USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED, true),
+                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED, true),
             prefs
-                .getBoolean(PreferenceKey.USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false),
+                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false),
             pointsOfInterestLoadingTimeout = prefs
-                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toInt()?.seconds ?: 10.seconds
+                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toInt()?.seconds ?: 10.seconds,
+            isAnalyticsEnabled = prefs
+                .getBoolean(PreferenceKey.IS_ANALYTICS_ENABLED, SessionConfig().isAnalyticsEnabled)
         )
     }
 
@@ -61,7 +63,7 @@ object Config {
         val prefs = AppPreferences.get(context)
         return MapViewConfig(
             prefs
-                .getBoolean(PreferenceKey.SWITCH_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true),
+                .getBoolean(PreferenceKey.SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true),
             prefs.getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLong()?.seconds ?: 5.seconds
         )
     }
@@ -98,8 +100,8 @@ object Config {
                 backgroundScanMinInclinationAngle = prefs
                     .getString(PreferenceKey.BACKGROUND_SCAN_MIN_INCLINATION_ANGLE)?.toDouble() ?: 75.0,
                 slowConnectionTimeout = prefs.getString(PreferenceKey.SLOW_CONNECTION_SECONDS)?.toLong()?.seconds ?: 5.seconds,
-                useGrayscaleImageForVps = prefs.getBoolean(PreferenceKey.CONVERT_IMAGES_TO_GRAYSCALE, false),
-                useJpgImageForVps = prefs.getBoolean(PreferenceKey.USE_JPG_IMAGE_FOR_VPS, true),
+                usesGrayscaleImageForVps = prefs.getBoolean(PreferenceKey.USES_GRAYSCALE_IMAGE_FOR_VPS, false),
+                usesJpgImageForVps = prefs.getBoolean(PreferenceKey.USES_JPG_IMAGE_FOR_VPS, true),
                 jpgImageCompressionQuality = prefs
                     .getString(PreferenceKey.JPG_IMAGE_COMPRESSION_QUALITY)?.toInt() ?: 70
             ),
@@ -185,21 +187,22 @@ enum class PreferenceKey: IPreferenceKey {
     USE_WHEELCHAIR,
 
     // Global - Core
-    ITINERARY_RECALCULATION_ENABLED,
-    USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED,
-    USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED,
+    IS_ITINERARY_RECALCULATION_ENABLED,
+    IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED,
+    IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED,
     POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS,
+    IS_ANALYTICS_ENABLED,
 
     // Map
-    SWITCH_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS,
+    SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS,
     STALE_TIMEOUT_SECONDS,
 
     // VPS
     ACCURATE_STATE_ACCURACY,
     DEGRADED_STATE_ACCURACY,
     ATTITUDE_ACCURACY,
-    CONVERT_IMAGES_TO_GRAYSCALE,
-    USE_JPG_IMAGE_FOR_VPS,
+    USES_GRAYSCALE_IMAGE_FOR_VPS,
+    USES_JPG_IMAGE_FOR_VPS,
     JPG_IMAGE_COMPRESSION_QUALITY,
 
     // VpsController

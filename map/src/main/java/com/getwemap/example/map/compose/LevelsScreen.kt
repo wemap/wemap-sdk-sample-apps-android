@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.SnackbarHost
@@ -32,7 +33,7 @@ import com.getwemap.example.common.R
 import com.getwemap.example.common.R as CommonR
 import com.getwemap.example.map.LocationSourceType
 import com.getwemap.example.map.Config
-import com.getwemap.example.map.insetCompassBelowTransparentAppBar
+import com.getwemap.example.map.insetOrnamentsClearOfBars
 import com.getwemap.sdk.core.model.entities.Levels
 import com.getwemap.sdk.core.model.entities.PointOfInterest
 import com.getwemap.sdk.map.MapSession
@@ -108,9 +109,9 @@ fun LevelsScreen(
             cameraPositionState = cameraState,
             onLoaded = { view ->
                 drawCircleAroundCenter(view.map, view.map.style!!)
-                // The compass lives inside the map, so the transparent app bar it would otherwise sit under is
-                // cleared on its own margins rather than by a modifier.
-                view.insetCompassBelowTransparentAppBar()
+                // The compass and attribution live inside the map, so the bars they would otherwise sit under are
+                // cleared on their own margins rather than by a modifier.
+                view.insetOrnamentsClearOfBars()
                 mapView = view
             },
             onFailed = {
@@ -123,12 +124,14 @@ fun LevelsScreen(
                 state = rememberLevelsSwitcherState(view.buildingManager),
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
+                    .safeDrawingPadding()
                     .padding(dimensionResource(CommonR.dimen.overlay_inset))
             )
             PoiPickers(
                 view = view,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .safeDrawingPadding()
                     .padding(8.dp)
             )
         }

@@ -47,6 +47,7 @@ import com.getwemap.sdk.positioning.wemapvpslocal.VpsLocalForegroundService
 import com.getwemap.sdk.positioning.wemapvpslocal.VpsLocalLocationSource
 import com.getwemap.sdk.positioning.wemapvpslocal.VpsLocalLocationSource.ScanOutcome
 import com.getwemap.sdk.positioning.wemapvpslocal.VpsLocalLocationSource.ScanStatus
+import com.getwemap.sdk.positioning.wemapvpslocal.VpsLocalLocationSourceError
 import com.getwemap.sdk.positioning.wemapvpslocal.configs.VpsLocalConfig
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Job
@@ -456,8 +457,10 @@ class MapVpsLocalFragment : Fragment() {
             launch {
                 vpsLocationSource.errors.collect { error ->
                     Log.e("WEMAP", "VPS local error", error)
-                    sessionRecorder?.recordError(error)
-                    onScanEvent("⚠ Error: ${error.message ?: error}")
+                    // An Unknown's own message says nothing; the session history and the screen want the cause's.
+                    val shown = (error as? VpsLocalLocationSourceError.Unknown)?.cause ?: error
+                    sessionRecorder?.recordError(shown)
+                    onScanEvent("⚠ Error: ${shown.message ?: shown}")
                 }
             }
         }

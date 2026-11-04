@@ -11,16 +11,19 @@ object Config {
     fun makeSessionConfig(context: Context): SessionConfig {
         val prefs = AppPreferences.get(context)
         return SessionConfig(
-            userLocationProjectionOnItineraryEnabled = prefs
-                .getBoolean(PreferenceKey.USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED, true),
-            userLocationProjectionOnGraphEnabled = prefs
-                .getBoolean(PreferenceKey.USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false)
+            isUserLocationProjectionOnItineraryEnabled = prefs
+                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED, true),
+            isUserLocationProjectionOnGraphEnabled = prefs
+                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false),
+            isAnalyticsEnabled = prefs
+                .getBoolean(PreferenceKey.IS_ANALYTICS_ENABLED, SessionConfig().isAnalyticsEnabled)
         )
     }
 }
 
 enum class PreferenceKey: IPreferenceKey {
     // Global
-    USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED,
-    USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED
+    IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED,
+    IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED,
+    IS_ANALYTICS_ENABLED
 }

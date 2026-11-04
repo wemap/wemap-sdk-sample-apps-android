@@ -6,6 +6,75 @@ its API. Each release names the Wemap SDKs release it is built against, whose ch
 
 ---
 
+## 0.2.0
+
+### Added
+
+* Widgets(Map): `PointOfInterestSheet` — the map's points of interest in a sheet along the bottom of the map,
+  with a search field, and `PointOfInterestSheetView` for View-based screens
+  * three heights — the bar alone, half the map, and the map up to just below its top — that follow a drag and a
+    flick; tapping the bar opens it halfway or collapses it, and focusing the search field opens it fully
+  * `rememberPointOfInterestListState(mapView, sorting)` follows the POIs the map shows, custom ones included,
+    minus those hidden or filtered out; sorted by `GRAPH_DISTANCE`, it re-sorts by route distance from the user
+    while the sheet is open, each time they have moved ten metres or changed floor
+  * the search runs on the device: case and accents do not matter, every word has to appear in any order, and
+    it reaches the name, the address, the description and the map's tag names, name matches first
+  * a row tap highlights the row and reports the point of interest — it moves nothing on the map
+  * `PointOfInterestSheetState` and `rememberPointOfInterestSheetState` move the sheet from code
+* Widgets(Map): `PointOfInterestList`, the sheet's list on its own — for a screen of its own or a picker — with
+  `PointOfInterestListView`
+  * `PointOfInterestRowContent` chooses what a row shows under the name: the level, the address, the
+    description, the map's tags in their own colours, the distance, and how long ago it was created
+  * `PointOfInterestListStyle`, derived from `WidgetTheme` with no new token
+* Widgets(Map): POIs list tag filter — a button in the sheet's bar opens the map's tags by category, and the
+  featured ones are chips under the search field; the tags applied narrow the map and the list together, through
+  Core's `PointOfInterestManager.tagFilter`
+  * the panel is a full-screen dialog whose picks apply on *Apply*; its close button and Back leave the filter as
+    it was, and *Clear Filters* unpicks every tag
+  * `PointOfInterestListState.selectedTags`, which the sheet writes and an app can set; the filter is lifted while
+    the sheet is out of composition and applied again when it returns, and a filter the app set while it was away
+    becomes the selection
+  * `PointOfInterestTagFilterSection` and `PointOfInterestTagFilterStyle` (`PointOfInterestListDefaults
+    .tagFilterStyle()`); `tagFilterSections`, `selectedTags` and `onSelectedTagsChange` on the controlled
+    `PointOfInterestSheet` and on `PointOfInterestSheetView`, and `tagFilterStyle` on both hosts
+  * a tag colour too pale to read keeps its outline, and its text is darkened as little as reaches a 3:1 contrast
+* Widgets(Map): either end of the itinerary form can be filled by typing — the map's POIs it finds are listed in
+  the card, and a tap fills that end
+  * on by default in `rememberItineraryFormState` and `ItineraryFormView`; `searchesPointsOfInterest = false`
+    keeps the fields tap-only
+  * dragging the list, or touching the map, puts the keyboard down and keeps the field and its list
+  * `ItineraryForm(pointOfInterestQuery, onPointOfInterestQueryChange, pointsOfInterest, onSelectPointOfInterest)`
+    for a form driven by hand, and `pointOfInterestListStyle` on both overloads and on `ItineraryFormView`
+  * a form driven by hand may answer `onPointOfInterestQueryChange` a frame late — from an `AndroidView` or a
+    collected `StateFlow` — and the typing stays in order, the cursor after it
+  * `ItineraryEndpoint(pointOfInterest)`, keeping its `pointOfInterestId`
+* Widgets(Map): the POIs list's search narrows the map too — while a query is typed, the map draws only the POIs
+  the list shows and the selected one, also with the sheet collapsed, whose bar then shows the query with a ✕ to
+  clear it
+
+### Changed
+
+* Widgets(Map): `ItineraryForm`'s `onFocusField` and `ItineraryFormView.onFocusField` take a nullable role — the
+  form now ends editing itself, after a pick or the return key — so a callback typed `(Role) -> Unit` has to take
+  `Role?`
+* Widgets(Map): `WidgetTheme`'s default `secondaryColor` is darker — #757575 instead of #9E9E9E — so subdued text,
+  a POI's address and level among it, can be read against the default surface. A theme that sets its own is
+  unchanged
+* Widgets(Map): an app needs `minSdk` 24 (Android 7.0), Kotlin 2.3 and Android Gradle plugin 9.1 or newer, as the
+  base SDKs now do, instead of 23, 2.2 and 8.13
+
+### Fixed
+
+* Widgets(Map): passing `rememberItineraryFormState` another `destination` while the form was up emptied the
+  form, the origin the user had chosen included — `destination` now only seeds the form as it appears, as
+  `ItineraryFormView.seededDestination` already said; set an end on the state to move it
+* Widgets(Map): the levels switcher showed for a building with a single level — it is now hidden
+
+### Dependencies
+
+* Wemap SDKs 1.0.0-beta.2 (`com.getwemap.sdk:map`), built and tested against it
+* Compose BOM 2026.06.01 -> 2026.09.00 (Compose 1.12.1)
+
 ## 0.1.0
 
 The first release of the Wemap map widgets for Android: `com.getwemap.sdk:map-widgets:0.1.0`, ready-made map

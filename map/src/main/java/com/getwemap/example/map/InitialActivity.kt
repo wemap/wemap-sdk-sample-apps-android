@@ -8,9 +8,9 @@ import androidx.appcompat.graphics.drawable.DrawerArrowDrawable
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.core.view.updatePadding
 import androidx.navigation.NavController
 import androidx.navigation.findNavController
 import androidx.navigation.ui.AppBarConfiguration
@@ -29,8 +29,9 @@ class InitialActivity : AppCompatActivity() {
     // The elevation the app bar was inflated with, restored when it goes back to painting.
     private var appBarElevation: Float = 0f
 
-    // Whether the app bar is currently floating over a map, which is what the content's insets report.
-    private var isAppBarTransparent: Boolean = false
+    // Whether the destination is a full-bleed map: the app bar floats transparent over it, the map reaches every
+    // edge of the window, and the content's insets report the bar.
+    private var isFullBleedMap: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,21 +49,45 @@ class InitialActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, 0, systemBars.right, systemBars.bottom)
-            binding.appBarLayout.updatePadding(top = systemBars.top)
-            insets
+            if (isFullBleedMap) {
+                // A map reaches the navigation bar and the side bars too, as it does the status bar: the screen's
+                // overlay, its Compose controls and the map's ornaments each clear them from the insets handed on
+                // whole. On an unfolded foldable the taskbar's 32 dp otherwise showed as a bare band under the map.
+                v.setPadding(0, 0, 0, 0)
+                binding.appBarLayout.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
+                insets
+            } else {
+                v.setPadding(systemBars.left, 0, systemBars.right, systemBars.bottom)
+                binding.appBarLayout.setPadding(0, systemBars.top, 0, 0)
+                // Handed on minus the padding just applied: below this view the content no longer reaches the
+                // navigation bar, and Compose reads the insets it is given against its own bounds — so passed on
+                // whole, every `safeDrawingPadding()` at the bottom of a screen made room for a navigation bar a
+                // second time.
+                insets.lessSystemBarsPadding()
+            }
         }
+        // An inset animation — the keyboard's — hands every frame's insets down the hierarchy on its own path,
+        // past the listeners above, and Compose keeps the last frame's once it ends. Without the same transform
+        // here, opening and closing the keyboard put the navigation bar back under the sheet's bar for good.
+        ViewCompat.setWindowInsetsAnimationCallback(
+            binding.root,
+            InsetsAnimationTransform { if (isFullBleedMap) it else it.lessSystemBarsPadding() }
+        )
 
         // A transparent app bar is chrome this app floats over the map, not a system bar, so nothing under it
         // knows to keep clear of it. Reporting it as part of the content's own top inset is what makes
-        // `safeDrawingPadding()` inside a widget and `insetOverlayBelowTransparentAppBar()` on a screen's
+        // `safeDrawingPadding()` inside a widget and `insetOverlayClearOfBars()` on a screen's
         // overlay container both clear it — the same thing iOS gets for free, where a navigation bar sits
         // outside the container's safe area. The insets have to be handed on with `onApplyWindowInsets`
         // rather than returned, or the children this is for never see them.
         ViewCompat.setOnApplyWindowInsetsListener(binding.content.root) { view, insets ->
-            val reported = if (isAppBarTransparent) insets.grownByTopInset(actionBarSize) else insets
+            val reported = if (isFullBleedMap) insets.grownByTopInset(actionBarSize) else insets
             ViewCompat.onApplyWindowInsets(view, reported)
         }
+        ViewCompat.setWindowInsetsAnimationCallback(
+            binding.content.root,
+            InsetsAnimationTransform { if (isFullBleedMap) it.grownByTopInset(actionBarSize) else it }
+        )
 
         navController = findNavController(R.id.nav_host_fragment_content_initial)
         appBarConfiguration = AppBarConfiguration(navController.graph)
@@ -83,9 +108,10 @@ class InitialActivity : AppCompatActivity() {
      */
     private fun setTransparentAppBar(isTransparent: Boolean) {
 
-        isAppBarTransparent = isTransparent
-        // The content's inset listener reads the flag, and nothing else would make it run again.
-        binding.content.root.requestApplyInsets()
+        isFullBleedMap = isTransparent
+        // Both inset listeners read the flag, and nothing else would make them run again. From the root, which
+        // dispatches on to the content.
+        binding.root.requestApplyInsets()
 
         binding.appBarLayout.setBackgroundColor(
             if (isTransparent) Color.TRANSPARENT else getColor(CommonR.color.wemap_blue)
@@ -138,6 +164,12 @@ private val MAP_DESTINATIONS = setOf(
     R.id.ComposeMapFragment
 )
 
+/** The same insets without the system bars' left, right and bottom — what the root view pads itself by off a map. */
+private fun WindowInsetsCompat.lessSystemBarsPadding(): WindowInsetsCompat {
+    val bars = getInsets(WindowInsetsCompat.Type.systemBars())
+    return inset(bars.left, 0, bars.right, bars.bottom)
+}
+
 /**
  * The same insets with `extra` added to the top of the system-bars inset.
  *
@@ -150,4 +182,20 @@ private fun WindowInsetsCompat.grownByTopInset(extra: Int): WindowInsetsCompat {
     return WindowInsetsCompat.Builder(this)
         .setInsets(WindowInsetsCompat.Type.systemBars(), grown)
         .build()
+}
+
+/**
+ * Applies `transform` to the insets an inset animation hands down each frame, as a view's
+ * `OnApplyWindowInsetsListener` does to the ones it is applied — the views below see what it returns.
+ */
+private class InsetsAnimationTransform(
+    private val transform: (WindowInsetsCompat) -> WindowInsetsCompat
+) : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+
+    override fun onProgress(
+        insets: WindowInsetsCompat,
+        runningAnimations: MutableList<WindowInsetsAnimationCompat>
+    ): WindowInsetsCompat {
+        return transform(insets)
+    }
 }

@@ -12,7 +12,7 @@ import com.getwemap.example.common.map.SessionViewModel
 import com.getwemap.example.common.multiline
 import com.getwemap.example.map.Config
 import com.getwemap.example.map.LocationSourceType
-import com.getwemap.example.map.insetCompassBelowTransparentAppBar
+import com.getwemap.example.map.insetOrnamentsClearOfBars
 import com.getwemap.sdk.core.awaitLoaded
 import com.getwemap.sdk.core.location.LocationSource
 import com.getwemap.sdk.core.location.simulation.SimulationOptions
@@ -71,9 +71,9 @@ abstract class MapFragment : Fragment() {
             runCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
-                // The compass is inside the map, so it needs the inset applied to its own margins rather than
-                // to a layout param — and only once the map is loaded.
-                mapView.insetCompassBelowTransparentAppBar()
+                // The compass and attribution are inside the map, so they need the insets applied to their own
+                // margins rather than to a layout param — and only once the map is loaded.
+                mapView.insetOrnamentsClearOfBars()
                 checkPermissionsAndSetupLocationSource()
                 levelsSwitcher?.apply {
                     buildingManager = this@MapFragment.buildingManager

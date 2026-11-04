@@ -12,29 +12,18 @@
         android:layout_height="match_parent" />
 
     <!--
-      The itinerary form, its point picker's pin and the levels rail, composed together by
-      `ItineraryPlannerFragment` rather than placed here as the widgets' `View` hosts. The form's `View` host
-      places its card inside itself with nothing but an alignment, so on a small phone the rail would sit on top
-      of it; one Compose layout can keep the two apart. It is given the map's own bounds, because the pin marks
-      the map's centre.
-    -->
-    <androidx.compose.ui.platform.ComposeView
-        android:id="@+id/planner"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        app:layout_constraintBottom_toBottomOf="@id/mapView"
-        app:layout_constraintEnd_toEndOf="@id/mapView"
-        app:layout_constraintStart_toStartOf="@id/mapView"
-        app:layout_constraintTop_toTopOf="@id/mapView" />
-    <!--
-      Every control this screen floats over the map, in one container so the transparent app bar is cleared
-      **once** — `insetOverlayBelowTransparentAppBar()` pads this view, and everything inside it is clear.
+      Every control this screen floats over the map, in one container so the app bar and the system bars
+      are cleared **once** — `insetOverlayClearOfBars()` pads this view, and everything inside it is clear.
       Without the grouping each control needs its own call, which is what this pattern replaces.
+
+      Its bottom padding lifts the controls above the collapsed points-of-interest sheet, which spans the map's
+      bottom edge, as iOS's sample does with `additionalSafeAreaInsets`.
     -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/overlay"
         android:layout_width="0dp"
         android:layout_height="0dp"
+        android:paddingBottom="@dimen/poi_sheet_bar_clearance"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -148,4 +137,23 @@
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!--
+      The itinerary form, its point picker's pin and the levels rail, composed together by
+      `ItineraryPlannerFragment` rather than placed here as the widgets' `View` hosts. The form's `View` host
+      places its card inside itself with nothing but an alignment, so on a small phone the rail would sit on top
+      of it; one Compose layout can keep the two apart. It is given the map's own bounds, because the pin marks
+      the map's centre.
+
+      After `overlay`, so it is stacked above the buttons: the points-of-interest sheet is in here and has to cover
+      them when opened. Taps elsewhere still reach the buttons and the map, since Compose passes on any touch that
+      none of its content handles.
+    -->
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/planner"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="@id/mapView"
+        app:layout_constraintEnd_toEndOf="@id/mapView"
+        app:layout_constraintStart_toStartOf="@id/mapView"
+        app:layout_constraintTop_toTopOf="@id/mapView" />
 </androidx.constraintlayout.widget.ConstraintLayout>

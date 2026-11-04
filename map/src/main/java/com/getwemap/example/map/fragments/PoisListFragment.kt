@@ -5,7 +5,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.fragment.app.activityViewModels
+import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -14,7 +14,6 @@ import com.getwemap.example.map.R
 import com.getwemap.example.map.databinding.FragmentItemBinding
 import com.getwemap.sdk.core.model.entities.Coordinate
 import com.getwemap.sdk.core.poi.PointOfInterestWithItineraryInfo
-import com.getwemap.sdk.map.poi.MapPointOfInterestManager
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlinx.coroutines.launch
 
@@ -24,29 +23,28 @@ enum class SortingType {
 
 class PoisViewModel: ViewModel() {
     lateinit var sortingType: SortingType
-    lateinit var poiManager: MapPointOfInterestManager
     lateinit var userCoordinate: Coordinate
 }
 
 class PoisListFragment : BottomSheetDialogFragment() {
 
-    private val viewModel: PoisViewModel by activityViewModels()
+    private val viewModel: PoisViewModel by viewModels(ownerProducer = { requireParentFragment() })
 
     private var _poisAdapter: PoisRecyclerViewAdapter? = null
     private val poisAdapter get() = _poisAdapter!!
-    private val poiManager get() = viewModel.poiManager
+    private val poiManager get() = (requireParentFragment() as PoisFragment).poiManager
 
     private val listener by lazy {
         OnRecyclerViewClickListener { _, position ->
             val item = poisAdapter.pois[position]
-            viewModel.poiManager.selectPoi(item.pointOfInterest)
+            poiManager.selectPoi(item.pointOfInterest)
             dismiss()
         }
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val view = inflater.inflate(R.layout.fragment_item_list, container, false) as RecyclerView
-        val poisWithDistance = viewModel.poiManager.getPois().map { PointOfInterestWithItineraryInfo(it, null) }
+        val poisWithDistance = poiManager.getPois().map { PointOfInterestWithItineraryInfo(it, null) }
         _poisAdapter = PoisRecyclerViewAdapter(listener, poisWithDistance)
         with(view) {
             layoutManager = LinearLayoutManager(context)

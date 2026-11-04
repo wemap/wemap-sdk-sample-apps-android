@@ -17,13 +17,15 @@ object Config {
         val prefs = AppPreferences.get(context)
         return SessionConfig(
             prefs
-                .getBoolean(PreferenceKey.ITINERARY_RECALCULATION_ENABLED, true),
+                .getBoolean(PreferenceKey.IS_ITINERARY_RECALCULATION_ENABLED, true),
             prefs
-                .getBoolean(PreferenceKey.USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED, true),
+                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED, true),
             prefs
-                .getBoolean(PreferenceKey.USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false),
+                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false),
             pointsOfInterestLoadingTimeout = prefs
-                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toInt()?.seconds ?: 10.seconds
+                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toInt()?.seconds ?: 10.seconds,
+            isAnalyticsEnabled = prefs
+                .getBoolean(PreferenceKey.IS_ANALYTICS_ENABLED, SessionConfig().isAnalyticsEnabled)
         )
     }
 
@@ -31,7 +33,7 @@ object Config {
         val prefs = AppPreferences.get(context)
         return MapViewConfig(
             prefs
-                .getBoolean(PreferenceKey.SWITCH_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true),
+                .getBoolean(PreferenceKey.SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true),
             prefs
                 .getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLong()?.seconds ?: 5.seconds,
         )
@@ -50,12 +52,13 @@ enum class PreferenceKey: IPreferenceKey {
     // App
     SIMULATOR_DEVIATION_RANGE,
     // Core
-    ITINERARY_RECALCULATION_ENABLED,
-    USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED,
-    USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED,
+    IS_ITINERARY_RECALCULATION_ENABLED,
+    IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED,
+    IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED,
     POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS,
+    IS_ANALYTICS_ENABLED,
 
     // Map
-    SWITCH_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS,
+    SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS,
     STALE_TIMEOUT_SECONDS
 }

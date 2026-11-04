@@ -69,6 +69,10 @@ dependencies {
     implementation(libs.androidx.navigation.ui.ktx)
     implementation(libs.androidx.preference.ktx)
 
-    implementation(libs.maplibre.annotation.v9)
+    // it depends on the Vulkan-only `android-sdk`, which duplicates every class of the multiBackend one the Wemap
+    // map SDK ships — see "Choosing a renderer" in the Map SDK's getting started guide
+    implementation(libs.maplibre.annotation.v9) {
+        exclude(group = "org.maplibre.gl", module = "android-sdk")
+    }
 
 }

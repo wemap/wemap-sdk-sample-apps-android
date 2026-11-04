@@ -413,7 +413,7 @@ class MapVpsFragment : Fragment() {
             }
             launch {
                 vpsLocationSource.userLocalizationUpdates.collect { update ->
-                    if (update.backgroundScan && !vpsLocationSource.state.isDegraded)
+                    if (update.isFromBackgroundScan && !vpsLocationSource.state.isDegraded)
                         return@collect
                     haptic?.success()
                 }

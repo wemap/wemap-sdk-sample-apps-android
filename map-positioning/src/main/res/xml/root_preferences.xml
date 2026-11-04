@@ -13,22 +13,22 @@
 
         <SwitchPreferenceCompat
             app:defaultValue="true"
-            app:key="SWITCH_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS"
+            app:key="SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS"
             app:title="@string/switch_levels_title" />
 
         <SwitchPreferenceCompat
             app:defaultValue="true"
-            app:key="ITINERARY_RECALCULATION_ENABLED"
+            app:key="IS_ITINERARY_RECALCULATION_ENABLED"
             app:title="@string/recalculate_itinerary_title" />
 
         <SwitchPreferenceCompat
             app:defaultValue="true"
-            app:key="USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED"
+            app:key="IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED"
             app:title="@string/user_location_projection_on_itinerary_title" />
 
         <SwitchPreferenceCompat
             app:defaultValue="false"
-            app:key="USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED"
+            app:key="IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED"
             app:title="@string/user_location_projection_on_graph_title" />
 
         <EditTextPreference
@@ -43,6 +43,12 @@
             app:key="STALE_TIMEOUT_SECONDS"
             app:title="@string/stale_timeout_seconds"
             app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="IS_ANALYTICS_ENABLED"
+            app:title="@string/analytics_enabled_title"
+            app:summary="@string/analytics_enabled_summary" />
 
     </PreferenceCategory>
 
@@ -73,12 +79,12 @@
 
         <SwitchPreferenceCompat
             app:defaultValue="false"
-            app:key="CONVERT_IMAGES_TO_GRAYSCALE"
+            app:key="USES_GRAYSCALE_IMAGE_FOR_VPS"
             app:title="@string/vps_convert_images_to_grayscale" />
 
         <SwitchPreferenceCompat
             app:defaultValue="true"
-            app:key="USE_JPG_IMAGE_FOR_VPS"
+            app:key="USES_JPG_IMAGE_FOR_VPS"
             app:title="@string/vps_jpg_image_for_vps" />
 
         <EditTextPreference

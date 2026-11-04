@@ -9,6 +9,12 @@
             app:dialogMessage="@string/points_of_interest_loading_timeout_seconds_message"
             app:useSimpleSummaryProvider="true" />
 
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="IS_ANALYTICS_ENABLED"
+            app:title="@string/analytics_enabled_title"
+            app:summary="@string/analytics_enabled_summary" />
+
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/ar_preferences">
