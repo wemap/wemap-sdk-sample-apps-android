@@ -33,13 +33,14 @@ abstract class ARFragment : Fragment() {
             runCatching {
                 geoARView.awaitLoaded()
             }.onSuccess {
+                Config.applyARNavigationSettings(requireContext(), navigationManager)
                 onARViewLoaded(it)
             }.onFailure { error ->
                 println("Failed to load geoARView with error - $error")
             }
         }
 
-        geoARView.configure(session, Config.makeGeoARViewConfig(requireContext()))
+        geoARView.configure(session)
     }
 
     override fun onDestroyView() {

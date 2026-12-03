@@ -52,7 +52,7 @@ class NavigationFragment : MapFragment() {
     private val userLocationTextView get() = binding.userLocationTextView
 
     private val navigationManager get() = mapView.navigationManager
-    private val locationManager get() = mapView.locationManager
+    private val userLocationManager get() = mapView.userLocationManager
 
     private val userCreatedAnnotations: MutableList<Circle> = mutableListOf()
 
@@ -98,7 +98,7 @@ class NavigationFragment : MapFragment() {
     override fun locationManagerReady() {
         super.locationManagerReady()
         lifecycleScope.launch {
-            locationManager
+            userLocationManager
                 .coordinates
                 .collect {
                     userLocationTextView.text = "$it"
@@ -179,7 +179,7 @@ class NavigationFragment : MapFragment() {
             }.onSuccess {
                 // also you can use simulator to generate locations along the itinerary
                 simulator?.setItinerary(it.itinerary)
-                locationManager.renderMode = RenderMode.COMPASS
+                userLocationManager.renderMode = RenderMode.COMPASS
                 updateUI()
             }.onFailure {
                 val text = "Failed to start navigation with error - $it"
@@ -231,6 +231,7 @@ class NavigationFragment : MapFragment() {
                                 .multiline().show()
                         is NavigationEvent.Recalculated ->
                             Snackbar.make(mapView, "Navigation recalculated", Snackbar.LENGTH_LONG).multiline().show()
+                        else -> Unit // events a later SDK release may add
                     }
                 }
             }

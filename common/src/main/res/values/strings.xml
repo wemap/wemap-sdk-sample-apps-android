@@ -45,6 +45,14 @@
     <!-- Preference -->
     <string name="preferences" translatable="false">Preferences</string>
 
+    <!-- Versions, the read-only first preference group -->
+    <string name="versions_preferences" translatable="false">Versions</string>
+    <string name="version_app" translatable="false">App</string>
+    <string name="version_build" translatable="false">Build</string>
+    <string name="version_sdks" translatable="false">Wemap SDKs</string>
+    <string name="version_widgets" translatable="false">Wemap Widgets</string>
+    <string name="version_maplibre" translatable="false">MapLibre</string>
+
     <!-- Preference Groups -->
     <string name="global_preferences" translatable="false">Global</string>
     <string name="navigation_preferences" translatable="false">Navigation</string>
@@ -134,11 +142,13 @@
     <string name="arrived_distance_threshold_title" translatable="false">Arrived distance threshold</string>
     <string name="arrived_distance_threshold_summary" translatable="false">The distance measured in meters, indicating when the navigation manager considers that the user has arrived at the final destination. Default is 15 meters</string>
 
-    <string name="user_position_threshold_title" translatable="false">User position threshold</string>
-    <string name="user_position_threshold_summary" translatable="false">The distance measured in meters indicates when the user\'s location will no longer be projected onto the itinerary and navigation will be recalculated. Default is 15 meters</string>
+    <string name="user_position_threshold_title" translatable="false">Indoor off-route distance</string>
+    <string name="user_position_threshold_summary" translatable="false">The distance in meters between the user\'s position and the itinerary beyond which an indoor user is off route, and the navigation is recalculated. Default is 15 meters</string>
+    <string name="outdoor_off_route_distance_title" translatable="false">Outdoor off-route distance</string>
+    <string name="outdoor_off_route_distance_summary" translatable="false">The distance in meters between the user\'s position and the itinerary beyond which an outdoor user is off route, and the navigation is recalculated. Default is 50 meters</string>
 
-    <string name="navigation_recalculation_time_interval_title" translatable="false">Navigation recalculation time interval</string>
-    <string name="navigation_recalculation_time_interval_summary" translatable="false">The navigation recalculation time interval, measured in seconds, indicates the interval between consecutive navigation recalculations. An interval of less than 5 seconds is forbidden. Default is 5 seconds</string>
+    <string name="navigation_recalculation_time_interval_title" translatable="false">Minimum recalculation interval</string>
+    <string name="navigation_recalculation_time_interval_summary" translatable="false">The minimum time in seconds between two recalculations. A value below 5 seconds is raised to 5 seconds. Default is 5 seconds</string>
 
     <string name="use_wheelchair" translatable="false">Use wheelchair</string>
 

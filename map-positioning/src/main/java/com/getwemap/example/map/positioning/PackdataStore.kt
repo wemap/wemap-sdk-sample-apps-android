@@ -9,7 +9,7 @@ import com.getwemap.sdk.map.offline.Packdata
 import com.getwemap.sdk.map.offline.PackdataService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -23,12 +23,12 @@ import java.io.File
 object PackdataStore {
 
     /** The packdata stored for [mapId], or `null` when this device has not downloaded one. */
-    fun stored(context: Context, mapId: Int): Packdata? {
+    fun stored(context: Context, mapId: Int): StoredPackdata? {
         val encoded = AppPreferences.get(context).getString(key(mapId), null)
             ?: return null
 
         return try {
-            Json.decodeFromString<Packdata>(encoded)
+            StoredPackdata.decode(encoded)
         } catch (_: Exception) {
             null
         }
@@ -48,7 +48,7 @@ object PackdataStore {
             }
             File(downloaded.filePath).copyTo(destination)
             AppPreferences.get(context).edit(commit = true) {
-                putString(key(mapId), Json.encodeToString(downloaded))
+                putString(key(mapId), StoredPackdata.from(downloaded).encode())
             }
         }
     }
@@ -80,10 +80,27 @@ object PackdataStore {
     }
 
     private suspend fun service(context: Context, mapId: Int): PackdataService =
-        MapSession.createPackdataService(mapId, Config.makeSessionConfig(context).environment)
+        MapSession.createPackdataService(context, mapId, Config.makeSessionConfig(context).environment)
 
     private fun documentsDir(context: Context): File? =
         context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
 
     private fun key(mapId: Int) = "packdata-$mapId"
+}
+
+/** What the app keeps of a downloaded [Packdata] between launches: the file itself lives in Documents. */
+class StoredPackdata(val eTag: String, val version: String, val fileName: String) {
+
+    fun encode(): String =
+        JSONObject().put("eTag", eTag).put("version", version).put("fileName", fileName).toString()
+
+    companion object {
+
+        fun from(packdata: Packdata) = StoredPackdata(packdata.eTag, packdata.version, packdata.fileName)
+
+        fun decode(encoded: String): StoredPackdata {
+            val json = JSONObject(encoded)
+            return StoredPackdata(json.getString("eTag"), json.getString("version"), json.getString("fileName"))
+        }
+    }
 }

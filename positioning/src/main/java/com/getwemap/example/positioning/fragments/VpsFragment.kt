@@ -17,6 +17,11 @@ import com.getwemap.example.positioning.databinding.FragmentVpsBinding
 import com.getwemap.sdk.core.CoreSession
 import com.getwemap.sdk.core.extensions.Location
 import com.getwemap.sdk.core.helpers.Logger
+import com.getwemap.sdk.core.location.attitudes
+import com.getwemap.sdk.core.location.coordinates
+import com.getwemap.sdk.core.location.errors
+import com.getwemap.sdk.core.location.start
+import com.getwemap.sdk.core.location.stop
 import com.getwemap.sdk.core.model.entities.Coordinate
 import com.getwemap.sdk.core.model.entities.Itinerary
 import com.getwemap.sdk.core.model.entities.LegSegment
@@ -148,7 +153,6 @@ class VpsFragment : Fragment() {
     // endregion UI
 
     // region Private
-    /** This method is temporary and may be removed in any future release. */
     private fun forceUserPosition() {
         // Let consider levels mapping (level 0 => 0m, -1 => level -3.5m, level -2 => -7m) // From Wemap BO
         // We want to set position to the end of escalators at level -1
@@ -169,7 +173,7 @@ class VpsFragment : Fragment() {
         mapPlaceholder.visibility = View.VISIBLE
         cameraLayout.visibility = View.INVISIBLE
         if (itinerarySourceSwitch.isChecked) {
-            vpsLocationSource.itinerary = hardcodedItinerary() // ItineraryLoader.loadFromGeoJson(requireContext())
+            vpsLocationSource.itinerary = hardcodedItinerary()
         } else {
             calculateItinerary()
         }
@@ -213,7 +217,7 @@ class VpsFragment : Fragment() {
         ).map { Coordinate(it[1], it[0], -1f..0f) }
 
         val legSegmentsFrom0ToMinus1 = LegSegment.fromCoordinates(
-            coordinatesFrom0ToMinus1, -1f, Kind.ESCALATOR, Direction.DOWN
+            coordinatesFrom0ToMinus1, -1f, Kind.ESCALATOR, Direction.Down
         )
 
         val coordinatesLevelMinus1 = listOf(
@@ -237,7 +241,7 @@ class VpsFragment : Fragment() {
         ).map { Coordinate(it[1], it[0], -2f..-1f) }
 
         val legSegmentsFromMinus1ToMinus2 = LegSegment.fromCoordinates(
-            coordinatesFromMinus1ToMinus2, -1f, Kind.ESCALATOR, Direction.DOWN
+            coordinatesFromMinus1ToMinus2, -1f, Kind.ESCALATOR, Direction.Down
         )
 
         val coordinatesLevelMinus2 = listOf(
@@ -303,7 +307,7 @@ class VpsFragment : Fragment() {
                 vpsLocationSource.states.collect { state ->
                     debugTextState.text = "$state"
 
-                    if (state is State.NotPositioning && state.reason != VpsARCoreLocationSource.NotPositioningReason.NONE)
+                    if (state is State.NotPositioning && state.reason != VpsARCoreLocationSource.NotPositioningReason.None)
                         showError("Not positioning reason: ${state.reason}")
 
                     // if rescan requested - don't update UI on state changes. UI will be updated on scan status change
@@ -311,10 +315,8 @@ class VpsFragment : Fragment() {
                         return@collect
 
                     when (state) {
-                        is State.AccuratePositioning, is State.DegradedPositioning ->
-                            showMapPlaceholder()
-                        is State.NotPositioning ->
-                            showCamera()
+                        is State.NotPositioning -> showCamera()
+                        else -> showMapPlaceholder() // positioning, and any state a later SDK release adds
                     }
                 }
             }

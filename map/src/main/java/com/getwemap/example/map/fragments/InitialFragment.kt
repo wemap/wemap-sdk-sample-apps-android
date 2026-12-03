@@ -42,7 +42,7 @@ import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
+import org.json.JSONObject
 import java.io.File
 
 class InitialFragment : Fragment(), MenuProvider {
@@ -70,7 +70,7 @@ class InitialFragment : Fragment(), MenuProvider {
     private val userPreferences: SharedPreferences by lazy {
         requireContext().getSharedPreferences("wemap_prefs", Context.MODE_PRIVATE)
     }
-    private var packdata: Packdata? = null
+    private var packdata: StoredPackdata? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentInitialBinding.inflate(inflater, container, false)
@@ -292,13 +292,13 @@ class InitialFragment : Fragment(), MenuProvider {
         }
     }
 
-    private suspend fun loadPackdataIfAvailable(): Packdata? {
+    private suspend fun loadPackdataIfAvailable(): StoredPackdata? {
         // Off-main: the first prefs access initializes the lazy (dir check) and blocks on the XML load.
         val data = withContext(Dispatchers.IO) { userPreferences.getString("packdata", null) }
             ?: return null
 
         return try {
-            Json.decodeFromString(data)
+            StoredPackdata.decode(data)
         } catch (e: Exception) {
             val text = "Failed to decode packdata from string with error: $e"
             Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
@@ -307,6 +307,7 @@ class InitialFragment : Fragment(), MenuProvider {
     }
 
     private suspend fun storePackdata(packdata: Packdata): Boolean {
+        val stored = StoredPackdata.from(packdata)
         return try {
             // Off-main: resolves the external files dir, copies the packdata file, and writes prefs.
             withContext(Dispatchers.IO) {
@@ -318,12 +319,11 @@ class InitialFragment : Fragment(), MenuProvider {
                 }
                 File(packdata.filePath).copyTo(destinationFile)
 
-                val encoded = Json.encodeToString(packdata)
                 userPreferences.edit(commit = true) {
-                    putString("packdata", encoded)
+                    putString("packdata", stored.encode())
                 }
             }
-            this.packdata = packdata
+            this.packdata = stored
             true
         } catch (e: Exception) {
             val text = "Failed to save downloaded packdata with error: ${e.message}"
@@ -342,11 +342,28 @@ class InitialFragment : Fragment(), MenuProvider {
     }
 
     private suspend fun getPackdataService(mapId: Int): PackdataService {
-        return packdataService ?: MapSession.createPackdataService(mapId, Environment.PROD).also {
+        return packdataService ?: MapSession.createPackdataService(requireContext(), mapId, Environment.Prod).also {
             packdataService = it
         }
     }
 
     // endregion Packdata
 
+}
+
+/** What the app keeps of a downloaded [Packdata] between launches: the file itself lives in Documents. */
+private class StoredPackdata(val eTag: String, val version: String, val fileName: String) {
+
+    fun encode(): String =
+        JSONObject().put("eTag", eTag).put("version", version).put("fileName", fileName).toString()
+
+    companion object {
+
+        fun from(packdata: Packdata) = StoredPackdata(packdata.eTag, packdata.version, packdata.fileName)
+
+        fun decode(encoded: String): StoredPackdata {
+            val json = JSONObject(encoded)
+            return StoredPackdata(json.getString("eTag"), json.getString("version"), json.getString("fileName"))
+        }
+    }
 }

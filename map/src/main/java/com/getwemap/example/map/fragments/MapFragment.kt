@@ -36,7 +36,7 @@ abstract class MapFragment : Fragment() {
 
     // also you can use simulator to generate locations along the itinerary
     protected val simulator: SimulatorLocationSource?
-        get() = mapView.locationManager.locationSource as? SimulatorLocationSource
+        get() = mapView.userLocationManager.locationSource as? SimulatorLocationSource
 
     protected lateinit var locationSource: LocationSourceType
 
@@ -62,7 +62,7 @@ abstract class MapFragment : Fragment() {
         // The session was created in InitialFragment and shared via the activity-scoped ViewModel.
         session = sessionViewModel.session!!
 
-        mapView.configure(session, Config.makeMapViewConfig(requireContext()))
+        Config.configureMapView(mapView, session, requireContext())
 
         // camera bounds can be specified even if they don't exist in the map data
 //        mapView.cameraBounds = maxBounds
@@ -74,12 +74,13 @@ abstract class MapFragment : Fragment() {
                 // The compass and attribution are inside the map, so they need the insets applied to their own
                 // margins rather than to a layout param — and only once the map is loaded.
                 mapView.insetOrnamentsClearOfBars()
+                Config.applyUserLocationSettings(requireContext(), mapView.userLocationManager)
                 checkPermissionsAndSetupLocationSource()
                 levelsSwitcher?.apply {
                     buildingManager = this@MapFragment.buildingManager
                     // Marks the level the user is standing on with a dot. Leaving it unset is how the feature is
                     // turned off — and is indistinguishable, correctly, from a map that has never had a fix.
-                    userLocationManager = mapView.locationManager
+                    userLocationManager = mapView.userLocationManager
                 }
             }.onFailure { error ->
                 println("Failed to load mapView with error - $error")
@@ -102,7 +103,7 @@ abstract class MapFragment : Fragment() {
             LocationSourceType.SYSTEM_DEFAULT -> null
             LocationSourceType.FUSED_GMS -> GmsFusedLocationSource(requireContext(), session)
         }
-        mapView.locationManager.apply {
+        mapView.userLocationManager.apply {
             this.locationSource = source
             isEnabled = true
         }

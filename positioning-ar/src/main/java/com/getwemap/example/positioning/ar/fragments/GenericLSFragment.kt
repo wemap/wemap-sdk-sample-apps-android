@@ -11,10 +11,8 @@ import com.getwemap.example.common.PermissionHelper
 import com.getwemap.example.common.multiline
 import com.getwemap.example.positioning.ar.LocationSourceType
 import com.getwemap.example.positioning.ar.databinding.FragmentGenericLsBinding
-import com.getwemap.sdk.core.extensions.toLocation
 import com.getwemap.sdk.core.location.simulation.SimulationOptions
 import com.getwemap.sdk.core.location.simulation.SimulatorLocationSource
-import com.getwemap.sdk.core.model.entities.Coordinate
 import com.getwemap.sdk.core.model.entities.PointOfInterest
 import com.getwemap.sdk.core.navigation.manager.NavigationEvent
 import com.getwemap.sdk.geoar.GeoARView
@@ -83,7 +81,7 @@ class GenericLSFragment: ARFragment() {
         locationManager.locationSource = when (locationSource) {
             LocationSourceType.SIMULATOR ->
                 SimulatorLocationSource(session, SimulationOptions(altitude = 1.6)).apply {
-                    setCoordinates(listOf(Coordinate(session.mapCenter.toLocation())), sample = false)
+                    setCoordinates(listOf(session.mapCenter), sample = false)
                 }
             LocationSourceType.ANDROID_FUSED_ADAPTIVE ->
                 AndroidFusedAdaptiveLocationSource(requireContext(), session)

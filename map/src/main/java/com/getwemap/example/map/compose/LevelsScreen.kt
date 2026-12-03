@@ -36,10 +36,11 @@ import com.getwemap.example.map.Config
 import com.getwemap.example.map.insetOrnamentsClearOfBars
 import com.getwemap.sdk.core.model.entities.Levels
 import com.getwemap.sdk.core.model.entities.PointOfInterest
+import com.getwemap.sdk.map.MapCameraPosition
+import com.getwemap.sdk.map.MapCameraState
 import com.getwemap.sdk.map.MapSession
 import com.getwemap.sdk.map.WemapMapView
 import com.getwemap.sdk.map.compose.WemapMap
-import com.getwemap.sdk.map.compose.rememberMapCameraPositionState
 import com.getwemap.sdk.map.widgets.levels.LevelsSwitcher
 import com.getwemap.sdk.map.widgets.levels.rememberLevelsSwitcherState
 import kotlinx.coroutines.flow.filterNotNull
@@ -66,9 +67,10 @@ import org.maplibre.turf.TurfTransformation
  * seeding it off the focused building, sorting the levels highest-first — is the SDK's job now, which is the
  * point of the widgets module.
  *
- * This screen also demonstrates state restoration: the camera uses [rememberMapCameraPositionState], while the
- * active level ID is mirrored into [rememberSaveable] and reapplied after a recreated map focuses its building.
- * Pan or zoom, select another level, and rotate the device to verify that both values survive.
+ * This screen also demonstrates state restoration: the camera `onCameraChange` delivers and the active level ID are
+ * both mirrored into [rememberSaveable]. The camera reopens the recreated map as its `initialCameraPosition`, and
+ * the level is reapplied once the map focuses its building. Pan or zoom, select another level, and rotate the
+ * device to verify that both values survive.
  *
  * @param session the shared session. Owned by the host `ViewModel`, so it survives a configuration change.
  * @param locationSource which location source to attach, as chosen on the initial screen.
@@ -81,13 +83,13 @@ fun LevelsScreen(
 ) {
 
     val context = LocalContext.current
-    val cameraState = rememberMapCameraPositionState()
+    // `MapCameraState` is `Parcelable`, so it is saved as it is
+    var savedCamera by rememberSaveable { mutableStateOf<MapCameraState?>(null) }
     var savedLevelId by rememberSaveable { mutableFloatStateOf(Float.NaN) }
     var levelIdToRestore by remember { mutableFloatStateOf(savedLevelId) }
     var mapView by remember { mutableStateOf<WemapMapView?>(null) }
     var loadError by remember { mutableStateOf<Throwable?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
-    val mapViewConfig = remember { Config.makeMapViewConfig(context) }
 
     // Permissions are a first-class Compose API, so the `PermissionHelper` the Fragment needed is gone too.
     val permissionLauncher = rememberLauncherForActivityResult(RequestMultiplePermissions()) { results ->
@@ -105,9 +107,11 @@ fun LevelsScreen(
         WemapMap(
             session = session,
             modifier = Modifier.fillMaxSize(),
-            config = mapViewConfig,
-            cameraPositionState = cameraState,
+            // Read once, when the map is created, so later saves do not move the camera
+            initialCameraPosition = savedCamera?.let { MapCameraPosition.Camera(it) },
+            onCameraChange = { savedCamera = it },
             onLoaded = { view ->
+                Config.applyUserLocationSettings(context, view.userLocationManager)
                 drawCircleAroundCenter(view.map, view.map.style!!)
                 // The compass and attribution live inside the map, so the bars they would otherwise sit under are
                 // cleared on their own margins rather than by a modifier.

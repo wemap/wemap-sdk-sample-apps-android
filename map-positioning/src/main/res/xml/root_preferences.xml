@@ -17,16 +17,6 @@
             app:title="@string/switch_levels_title" />
 
         <SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:key="IS_ITINERARY_RECALCULATION_ENABLED"
-            app:title="@string/recalculate_itinerary_title" />
-
-        <SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:key="IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED"
-            app:title="@string/user_location_projection_on_itinerary_title" />
-
-        <SwitchPreferenceCompat
             app:defaultValue="false"
             app:key="IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED"
             app:title="@string/user_location_projection_on_graph_title" />
@@ -303,11 +293,28 @@
             app:title="@string/arrived_distance_threshold_title"
             app:useSimpleSummaryProvider="true" />
 
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED"
+            app:title="@string/user_location_projection_on_itinerary_title" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="IS_ITINERARY_RECALCULATION_ENABLED"
+            app:title="@string/recalculate_itinerary_title" />
+
         <EditTextPreference
             app:defaultValue="15"
             app:dialogMessage="@string/user_position_threshold_summary"
             app:key="USER_POSITION_THRESHOLD"
             app:title="@string/user_position_threshold_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:defaultValue="50"
+            app:dialogMessage="@string/outdoor_off_route_distance_summary"
+            app:key="OUTDOOR_OFF_ROUTE_DISTANCE"
+            app:title="@string/outdoor_off_route_distance_title"
             app:useSimpleSummaryProvider="true" />
 
         <EditTextPreference

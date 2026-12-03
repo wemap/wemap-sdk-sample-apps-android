@@ -45,14 +45,16 @@ abstract class BaseFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         session = sessionViewModel.session!!
-        mapView.configure(session, Config.makeMapViewConfig(requireContext()))
+        Config.configureMapView(mapView, session, requireContext())
 
         lifecycleScope.launch {
             runCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
+                Config.applyUserLocationSettings(requireContext(), mapView.userLocationManager)
                 checkPermissionsAndSetupLocationSource()
                 levelsSwitcher.buildingManager = mapView.buildingManager
+                levelsSwitcher.userLocationManager = mapView.userLocationManager
             }.onFailure {
                 println("Failed to load MapView with error - $it")
             }

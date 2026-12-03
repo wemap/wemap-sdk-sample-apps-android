@@ -81,11 +81,12 @@ class VpsLocalHistoryMapFragment : Fragment() {
         session = loaded
 
         mapSession = sessionViewModel.session!!
-        mapView.configure(mapSession, Config.makeMapViewConfig(requireContext()))
+        Config.configureMapView(mapView, mapSession, requireContext())
         lifecycleScope.launch {
             runCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
+                Config.applyUserLocationSettings(requireContext(), it.userLocationManager)
                 onMapViewReady(it, it.map, it.map.style!!)
             }.onFailure { error ->
                 Snackbar.make(binding.root, "Failed to load MapView with error - $error", Snackbar.LENGTH_LONG).show()
@@ -95,6 +96,7 @@ class VpsLocalHistoryMapFragment : Fragment() {
 
     private fun onMapViewReady(mapView: WemapMapView, map: MapLibreMap, style: Style) {
         binding.levelsSwitcher.buildingManager = mapView.buildingManager
+        binding.levelsSwitcher.userLocationManager = mapView.userLocationManager
 
         style.addSource(GeoJsonSource(TRACE_SOURCE_ID, traceLine()))
         style.addLayer(

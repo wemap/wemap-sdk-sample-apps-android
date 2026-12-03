@@ -21,10 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.getwemap.example.positioning.ar.LocationSourceType
 import com.getwemap.example.positioning.ar.Config
+import com.getwemap.example.positioning.ar.LocationSourceType
 import com.getwemap.sdk.core.CoreSession
-import com.getwemap.sdk.core.extensions.toLocation
 import com.getwemap.sdk.core.location.simulation.SimulationOptions
 import com.getwemap.sdk.core.location.simulation.SimulatorLocationSource
 import com.getwemap.sdk.core.model.entities.Coordinate
@@ -65,7 +64,6 @@ fun ComposeARScreen(
     var permissionsDenied by remember { mutableStateOf(false) }
     var arView by remember { mutableStateOf<GeoARView?>(null) }
     var loadError by remember { mutableStateOf<Throwable?>(null) }
-    val arViewConfig = remember { Config.makeGeoARViewConfig(context) }
 
     val permissionLauncher = rememberLauncherForActivityResult(RequestMultiplePermissions()) { results ->
         if (results.values.all { it }) {
@@ -85,8 +83,10 @@ fun ComposeARScreen(
             WemapGeoAR(
                 session = session,
                 modifier = Modifier.fillMaxSize(),
-                config = arViewConfig,
-                onLoaded = { arView = it },
+                onLoaded = {
+                    Config.applyARNavigationSettings(context, it.navigationManager)
+                    arView = it
+                },
                 onFailed = { loadError = it }
             )
         }
@@ -158,7 +158,7 @@ private fun buildLocationSource(
     when (locationSource) {
         LocationSourceType.SIMULATOR ->
             SimulatorLocationSource(session, SimulationOptions(altitude = 1.6)).apply {
-                setCoordinates(listOf(Coordinate(session.mapCenter.toLocation())), sample = false)
+                setCoordinates(listOf(session.mapCenter), sample = false)
             }
         LocationSourceType.ANDROID_FUSED_ADAPTIVE -> AndroidFusedAdaptiveLocationSource(context, session)
         LocationSourceType.FUSED_GMS -> GmsFusedLocationSource(context, session)

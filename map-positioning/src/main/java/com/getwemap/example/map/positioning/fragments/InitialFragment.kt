@@ -155,6 +155,7 @@ class InitialFragment : Fragment(), MenuProvider {
     private fun checkAvailability() {
         val source = selectedSource
         when {
+            // Both VPS rows end up on VPS, so both require ARCore.
             source.usesVps ->
                 VpsARCoreLocationSource.checkAvailabilityAsync(requireContext()) { availability ->
                     when (availability) {

@@ -99,7 +99,7 @@ class ItineraryPlannerFragment : MapFragment() {
     private val userLocationTextView get() = binding.userLocationTextView
 
     private val navigationManager get() = mapView.navigationManager
-    private val locationManager get() = mapView.locationManager
+    private val userLocationManager get() = mapView.userLocationManager
 
     /**
      * The itinerary the form last drew — what *Start navigation* navigates along, so that the navigation
@@ -193,7 +193,7 @@ class ItineraryPlannerFragment : MapFragment() {
     override fun locationManagerReady() {
         super.locationManagerReady()
         lifecycleScope.launch {
-            locationManager
+            userLocationManager
                 .coordinates
                 .collect {
                     userLocationTextView.text = "$it"
@@ -249,7 +249,7 @@ class ItineraryPlannerFragment : MapFragment() {
                     .padding(dimensionResource(CommonR.dimen.overlay_inset))
             ) {
                 LevelsSwitcher(
-                    state = rememberLevelsSwitcherState(mapView.buildingManager, mapView.locationManager),
+                    state = rememberLevelsSwitcherState(mapView.buildingManager, mapView.userLocationManager),
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )
                 state?.let {
@@ -371,7 +371,7 @@ class ItineraryPlannerFragment : MapFragment() {
             }.onSuccess {
                 // also you can use simulator to generate locations along the itinerary
                 simulator?.setItinerary(it.itinerary)
-                locationManager.renderMode = RenderMode.COMPASS
+                userLocationManager.renderMode = RenderMode.COMPASS
                 dismissItineraryForm()
             }.onFailure {
                 val text = "Failed to start navigation along the planned itinerary with error - $it"
@@ -423,6 +423,7 @@ class ItineraryPlannerFragment : MapFragment() {
                                 .multiline().show()
                         is NavigationEvent.Recalculated ->
                             Snackbar.make(mapView, "Navigation recalculated", Snackbar.LENGTH_LONG).multiline().show()
+                        else -> Unit // events a later SDK release may add
                     }
                 }
             }

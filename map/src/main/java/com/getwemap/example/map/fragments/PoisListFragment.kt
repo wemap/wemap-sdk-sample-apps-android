@@ -13,6 +13,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.getwemap.example.map.R
 import com.getwemap.example.map.databinding.FragmentItemBinding
 import com.getwemap.sdk.core.model.entities.Coordinate
+import com.getwemap.sdk.core.model.entities.PointOfInterest
+import com.getwemap.sdk.core.model.services.ItineraryInfo
 import com.getwemap.sdk.core.poi.PointOfInterestWithItineraryInfo
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlinx.coroutines.launch
@@ -44,7 +46,7 @@ class PoisListFragment : BottomSheetDialogFragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val view = inflater.inflate(R.layout.fragment_item_list, container, false) as RecyclerView
-        val poisWithDistance = poiManager.getPois().map { PointOfInterestWithItineraryInfo(it, null) }
+        val poisWithDistance = poiManager.getPois().map { PoiRow(it) }
         _poisAdapter = PoisRecyclerViewAdapter(listener, poisWithDistance)
         with(view) {
             layoutManager = LinearLayoutManager(context)
@@ -64,7 +66,7 @@ class PoisListFragment : BottomSheetDialogFragment() {
                     SortingType.TIME -> poiManager.sortPoisByDuration(viewModel.userCoordinate)
                 }
             }.onSuccess {
-                poisAdapter.pois = it
+                poisAdapter.pois = it.map(::PoiRow)
                 poisAdapter.notifyDataSetChanged()
             }.onFailure {
                 println("Failed to sort POIs with error - $it")
@@ -78,9 +80,15 @@ class PoisListFragment : BottomSheetDialogFragment() {
     }
 }
 
+/** A row of the list: a POI, with its itinerary information once sorting has computed it. */
+data class PoiRow(val pointOfInterest: PointOfInterest, val itineraryInfo: ItineraryInfo? = null) {
+    constructor(poiWithInfo: PointOfInterestWithItineraryInfo) :
+            this(poiWithInfo.pointOfInterest, poiWithInfo.itineraryInfo)
+}
+
 class PoisRecyclerViewAdapter(
     private val listener: OnRecyclerViewClickListener,
-    var pois: List<PointOfInterestWithItineraryInfo>
+    var pois: List<PoiRow>
 ) : RecyclerView.Adapter<PoisRecyclerViewAdapter.ViewHolder>() {
 
     private val items: List<SamplesItem> get() {

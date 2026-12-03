@@ -14,6 +14,7 @@ import com.getwemap.sdk.core.awaitLoaded
 import com.getwemap.sdk.core.model.entities.Coordinate
 import com.getwemap.sdk.core.model.entities.Levels
 import com.getwemap.sdk.core.model.entities.PointOfInterest
+import com.getwemap.sdk.core.poi.PointOfInterestSelectionMode
 import com.getwemap.sdk.core.poi.PointOfInterestTagFilter
 import com.getwemap.sdk.map.WemapMapView
 import com.getwemap.sdk.map.poi.MapPointOfInterestManager
@@ -111,7 +112,8 @@ class PoisFragment : MapFragment() {
         }
 
         toggleSelectionModeButton.setOnClickListener {
-            val nextMode = pointOfInterestManager.selectionMode.next()
+            val nextMode = if (pointOfInterestManager.selectionMode.isSingle)
+                PointOfInterestSelectionMode.Multiple else PointOfInterestSelectionMode.Single
             pointOfInterestManager.selectionMode = nextMode
             toggleSelectionModeButton.text = "Selection: $nextMode"
         }
@@ -166,7 +168,7 @@ class PoisFragment : MapFragment() {
     override fun locationManagerReady() {
         super.locationManagerReady()
         lifecycleScope.launch {
-            mapView.locationManager
+            mapView.userLocationManager
                 .coordinates
                 .collect {
                     enableSortButtons()
@@ -190,7 +192,7 @@ class PoisFragment : MapFragment() {
     }
 
     private fun getLastCoordinate(): Coordinate {
-        return mapView.locationManager.lastCoordinate ?: getSimulatedCoordinate()
+        return mapView.userLocationManager.lastCoordinate ?: getSimulatedCoordinate()
     }
 
     private fun getSimulatedCoordinate(): Coordinate {

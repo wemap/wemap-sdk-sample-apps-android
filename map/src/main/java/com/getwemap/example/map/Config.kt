@@ -8,7 +8,10 @@ import com.getwemap.example.common.IPreferenceKey
 import com.getwemap.example.common.getBoolean
 import com.getwemap.example.common.getString
 import com.getwemap.sdk.core.configs.SessionConfig
-import com.getwemap.sdk.map.configs.MapViewConfig
+import com.getwemap.sdk.core.location.ProjectionOptions
+import com.getwemap.sdk.map.MapSession
+import com.getwemap.sdk.map.WemapMapView
+import com.getwemap.sdk.map.location.UserLocationManager
 import kotlin.time.Duration.Companion.seconds
 
 object Config {
@@ -16,12 +19,8 @@ object Config {
     fun makeSessionConfig(context: Context): SessionConfig {
         val prefs = AppPreferences.get(context)
         return SessionConfig(
-            prefs
-                .getBoolean(PreferenceKey.IS_ITINERARY_RECALCULATION_ENABLED, true),
-            prefs
-                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED, true),
-            prefs
-                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false),
+            graphProjection = if (prefs.getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false))
+                ProjectionOptions() else ProjectionOptions.Disabled,
             pointsOfInterestLoadingTimeout = prefs
                 .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toInt()?.seconds ?: 10.seconds,
             isAnalyticsEnabled = prefs
@@ -29,14 +28,20 @@ object Config {
         )
     }
 
-    fun makeMapViewConfig(context: Context): MapViewConfig {
+    /**
+     * Configures [mapView] for [session].
+     */
+    fun configureMapView(mapView: WemapMapView, session: MapSession, context: Context) {
+        mapView.configure(session)
+    }
+
+    /** Applies the Settings screen's user location values to [userLocationManager], once the map has loaded. */
+    fun applyUserLocationSettings(context: Context, userLocationManager: UserLocationManager) {
         val prefs = AppPreferences.get(context)
-        return MapViewConfig(
-            prefs
-                .getBoolean(PreferenceKey.SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true),
-            prefs
-                .getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLong()?.seconds ?: 5.seconds,
-        )
+        userLocationManager.switchesLevelsAutomatically = prefs
+            .getBoolean(PreferenceKey.SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true)
+        userLocationManager.staleStateTimeout = prefs
+            .getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLong()?.seconds ?: 5.seconds
     }
 
     fun applyAppOptions(context: Context) {
@@ -52,8 +57,6 @@ enum class PreferenceKey: IPreferenceKey {
     // App
     SIMULATOR_DEVIATION_RANGE,
     // Core
-    IS_ITINERARY_RECALCULATION_ENABLED,
-    IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED,
     IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED,
     POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS,
     IS_ANALYTICS_ENABLED,

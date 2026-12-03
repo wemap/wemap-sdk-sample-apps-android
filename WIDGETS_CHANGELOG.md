@@ -6,6 +6,27 @@ its API. Each release names the Wemap SDKs release it is built against, whose ch
 
 ---
 
+## 0.3.0
+
+### Added
+
+* Widgets(Map): `WemapMapWidgets.version`, the version of the map widgets running in the app
+
+### Changed
+
+* Widgets(Map): the `version_name` string resource is gone; read `WemapMapWidgets.version`
+
+### Fixed
+
+* Widgets(Map): *Map Widgets Getting Started* and the module's API reference page cover the points-of-interest sheet and
+  its View hosts, typing either end of the itinerary form, and seeding it with `ItineraryEndpoint(poi)` — both
+  still described 0.1.0
+
+### Dependencies
+
+* Wemap SDKs 1.0.0 (`com.getwemap.sdk:map`), built and tested against it
+* Compose BOM 2026.09.00
+
 ## 0.2.0
 
 ### Added

@@ -6,7 +6,8 @@ import com.getwemap.example.common.IPreferenceKey
 import com.getwemap.example.common.getBoolean
 import com.getwemap.example.common.getString
 import com.getwemap.sdk.core.configs.SessionConfig
-import com.getwemap.sdk.geoar.GeoARViewConfig
+import com.getwemap.sdk.geoar.managers.ARNavigationManager
+import com.getwemap.sdk.geoar.managers.ARNavigationStyle
 import kotlin.time.Duration.Companion.seconds
 
 object Config {
@@ -21,12 +22,13 @@ object Config {
         )
     }
 
-    fun makeGeoARViewConfig(context: Context): GeoARViewConfig {
+    /** Applies the Settings screen's AR navigation values to [navigationManager], once the AR view has loaded. */
+    fun applyARNavigationSettings(context: Context, navigationManager: ARNavigationManager) {
         val prefs = AppPreferences.get(context)
         val rawVisibilityDistance = prefs
             .getString(PreferenceKey.NAVIGATION_VISIBILITY_DISTANCE)?.toDouble() ?: 10.0
-        return GeoARViewConfig(
-            if (rawVisibilityDistance == 10.0) null else rawVisibilityDistance
+        navigationManager.style = ARNavigationStyle(
+            visibilityDistance = if (rawVisibilityDistance == 10.0) null else rawVisibilityDistance
         )
     }
 }

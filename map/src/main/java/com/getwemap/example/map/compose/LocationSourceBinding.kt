@@ -47,7 +47,7 @@ internal fun WemapMapView.attachLocationSource(
         LocationSourceType.FUSED_GMS -> GmsFusedLocationSource(context, session)
     }
 
-    locationManager.apply {
+    userLocationManager.apply {
         // Qualified: the parameter of the same name would otherwise win over the manager's property.
         this.locationSource = source
         isEnabled = true

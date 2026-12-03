@@ -108,15 +108,16 @@ class VpsLSFragment : ARFragment() {
                     vpsLocationSource.scanStatuses.collect { status ->
                         println("scan status - $status")
                         when (status) {
-                            ScanStatus.STARTED -> {
+                            ScanStatus.Started -> {
                                 startScanningButton.isEnabled = false
                                 stopScanningButton.isEnabled = true
                                 startNavigationButton.isEnabled = false
                             }
-                            ScanStatus.STOPPED -> {
+                            ScanStatus.Stopped -> {
                                 startScanningButton.isEnabled = !vpsLocationSource.state.isAccurate
                                 stopScanningButton.isEnabled = false
                             }
+                            else -> Unit // statuses a later SDK release may add
                         }
                     }
                 }

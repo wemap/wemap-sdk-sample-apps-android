@@ -11,7 +11,6 @@ import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import com.getwemap.example.map.positioning.LocationSourceType
 import com.getwemap.example.map.positioning.databinding.FragmentMapBinding
-import com.getwemap.sdk.core.extensions.toCoordinate
 import com.getwemap.sdk.core.location.LocationSource
 import com.getwemap.sdk.core.location.simulation.SimulationOptions
 import com.getwemap.sdk.core.location.simulation.SimulatorLocationSource
@@ -78,7 +77,7 @@ class MapFragment : BaseFragment() {
         val source: LocationSource? = when (locationSource) {
             LocationSourceType.SIMULATOR ->
                 SimulatorLocationSource(session, SimulationOptions(deviationRange = -20.0..20.0)).apply {
-                    setCoordinates(listOf(session.mapCenter.toCoordinate()), sample = false)
+                    setCoordinates(listOf(session.mapCenter), sample = false)
                 }
             // The platform's own fused provider, which the SDK uses when no source is set.
             LocationSourceType.SYSTEM_DEFAULT -> null
@@ -86,7 +85,7 @@ class MapFragment : BaseFragment() {
             LocationSourceType.FUSED_GMS -> GmsFusedLocationSource(requireContext(), session)
             else -> throw IllegalArgumentException("$locationSource has its own screen")
         }
-        mapView.locationManager.apply {
+        mapView.userLocationManager.apply {
             this.locationSource = source
             isEnabled = true
             cameraMode = CameraMode.TRACKING_COMPASS

@@ -30,6 +30,7 @@ import com.getwemap.example.map.positioning.Config
 import com.getwemap.example.map.positioning.R
 import com.getwemap.example.map.positioning.databinding.FragmentMapVpsBinding
 import com.getwemap.sdk.core.awaitLoaded
+import com.getwemap.sdk.core.location.deinit
 import com.getwemap.sdk.core.model.entities.Coordinate
 import com.getwemap.sdk.core.model.entities.Itinerary
 import com.getwemap.sdk.core.model.entities.PointOfInterest
@@ -45,6 +46,7 @@ import com.getwemap.sdk.map.location.UserLocationManager
 import com.getwemap.sdk.map.navigation.MapNavigationManager
 import com.getwemap.sdk.map.poi.MapPointOfInterestManager
 import com.getwemap.sdk.positioning.wemapvpsarcore.VpsARCoreLocationSource
+import com.getwemap.sdk.positioning.wemapvpsarcore.VpsARCoreLocationSource.ScanIssue
 import com.getwemap.sdk.positioning.wemapvpsarcore.VpsARCoreLocationSource.ScanStatus
 import com.getwemap.sdk.positioning.wemapvpsarcore.VpsARCoreLocationSource.State
 import com.getwemap.sdk.positioning.wemapvpsarcore.VpsARCoreLocationSourceError
@@ -78,7 +80,7 @@ class MapVpsFragment : Fragment() {
     private val pointOfInterestManager: MapPointOfInterestManager get() = mapView.pointOfInterestManager
     private val navigationManager: MapNavigationManager get() = mapView.navigationManager
     private val itineraryManager: ItineraryManager get() = mapView.itineraryManager
-    private val locationManager: UserLocationManager get() = mapView.locationManager
+    private val userLocationManager: UserLocationManager get() = mapView.userLocationManager
 
     private val currentItinerary: Itinerary? get() = mapView.itineraryManager.drawnItineraries.firstOrNull()
     private val sessionViewModel: SessionViewModel by activityViewModels()
@@ -88,6 +90,7 @@ class MapVpsFragment : Fragment() {
 
     private var scanningTimerJob: Job? = null
     private var errorTimerJob: Job? = null
+    private val pointedTooLowHint = "Hold the phone straight in front of you"
     private var rescanSuggested = false
     private var isScreenWakeLockEnabled = false
     private val impreciseMessage = "Your location seems imprecise, you can scan again to refine your position if necessary"
@@ -111,7 +114,7 @@ class MapVpsFragment : Fragment() {
         createPermissionsHelper()
 
         session = sessionViewModel.session!!
-        mapView.configure(session, Config.makeMapViewConfig(requireContext()))
+        Config.configureMapView(mapView, session, requireContext())
 
         // Create location source
         vpsLocationSource = VpsARCoreLocationSource(applicationContext, session, Config.makeVpsConfig(requireContext()))
@@ -126,6 +129,7 @@ class MapVpsFragment : Fragment() {
             runCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
+                Config.applyUserLocationSettings(requireContext(), it.userLocationManager)
                 onMapViewReady(it, it.map)
             }.onFailure { error ->
                 val message = "Failed to load MapView with error - $error"
@@ -155,9 +159,9 @@ class MapVpsFragment : Fragment() {
         observeVps()
         // Bind location source to the map to show the blue dot from VPS
         // This action can be done only when mapView is ready
-        locationManager.locationSource = vpsLocationSource
+        userLocationManager.locationSource = vpsLocationSource
         // It enables the blue dot orientation rendering
-        locationManager.renderMode = RenderMode.COMPASS
+        userLocationManager.renderMode = RenderMode.COMPASS
 
         observeUserLocationManager()
         observePointOfInterestManager()
@@ -170,7 +174,7 @@ class MapVpsFragment : Fragment() {
             return@addOnMapClickListener true
         }
 
-        locationManager.addOnCameraTrackingChangedListener(object : OnCameraTrackingChangedListener {
+        userLocationManager.addOnCameraTrackingChangedListener(object : OnCameraTrackingChangedListener {
             override fun onCameraTrackingDismissed() {
                 updateLocateMeButtonIcon()
             }
@@ -180,6 +184,7 @@ class MapVpsFragment : Fragment() {
         })
 
         binding.levelsSwitcher.buildingManager = mapView.buildingManager
+        binding.levelsSwitcher.userLocationManager = mapView.userLocationManager
         binding.locateMe.isEnabled = true
 
         // Moved clear of this screen's own bottom-trailing button stack, which would otherwise sit on top of
@@ -215,7 +220,7 @@ class MapVpsFragment : Fragment() {
 
     // region Location
     private fun locateMeButtonClicked() {
-        if (!locationManager.isEnabled) {
+        if (!userLocationManager.isEnabled) {
             locateUser()
             return
         }
@@ -263,7 +268,7 @@ class MapVpsFragment : Fragment() {
     }
 
     private fun toggleNextUserTrackingMode() {
-        locationManager.cameraMode = when (locationManager.cameraMode) {
+        userLocationManager.cameraMode = when (userLocationManager.cameraMode) {
             CameraMode.NONE -> CameraMode.TRACKING
             CameraMode.TRACKING -> CameraMode.TRACKING_COMPASS
             else /* TRACKING_COMPASS */ -> CameraMode.NONE
@@ -271,8 +276,8 @@ class MapVpsFragment : Fragment() {
     }
 
     private fun enableFollowIfNotAlreadyEnabled() {
-        if (locationManager.cameraMode < CameraMode.TRACKING)
-            locationManager.cameraMode = CameraMode.TRACKING
+        if (userLocationManager.cameraMode < CameraMode.TRACKING)
+            userLocationManager.cameraMode = CameraMode.TRACKING
     }
 
     private fun locateUser(message: String? = null) {
@@ -297,7 +302,7 @@ class MapVpsFragment : Fragment() {
     }
 
     private fun startLocationSource() {
-        locationManager.isEnabled = true
+        userLocationManager.isEnabled = true
     }
 
     private fun startScan() {
@@ -318,7 +323,7 @@ class MapVpsFragment : Fragment() {
     }
 
     private fun updateLocateMeButtonIcon() {
-        val iconId: Int = when (locationManager.cameraMode) {
+        val iconId: Int = when (userLocationManager.cameraMode) {
             CameraMode.TRACKING -> R.drawable.baseline_my_location_24
             CameraMode.TRACKING_COMPASS -> R.drawable.explore_24px
             else /* NONE */ -> R.drawable.location_searching_24px
@@ -335,17 +340,17 @@ class MapVpsFragment : Fragment() {
     private fun positioningLost(reason: VpsARCoreLocationSource.NotPositioningReason) {
         // use this if you want to hide blue dot completely instead of having last known position visible.
         // blue dot becomes gray be default when tracking is lost
-//        locationManager.isEnabled = false
+//        userLocationManager.isEnabled = false
 
-        locationManager.cameraMode = CameraMode.NONE
+        userLocationManager.cameraMode = CameraMode.NONE
         haptic?.error()
-        if (locationManager.lastCoordinate != null)
+        if (userLocationManager.lastCoordinate != null)
             locateUser("We lost your position. In order to relocalize you we will use your camera. $reason")
     }
 
     private fun observeUserLocationManager() {
         viewLifecycleOwner.lifecycleScope.launch {
-            locationManager.errors.collect { error ->
+            userLocationManager.errors.collect { error ->
                 setErrorMessageAndStartTimer(error)
             }
         }
@@ -362,8 +367,6 @@ class MapVpsFragment : Fragment() {
             isVisible = true
             text = error.message
         }
-        // Cancel first: VPS reports TiltTooHigh once per frame while the phone points down, so without this a
-        // fresh job stacks up at camera rate and each one races the next to clear the label.
         errorTimerJob?.cancel()
         errorTimerJob = lifecycleScope.launch {
             delay(1.seconds)
@@ -374,22 +377,42 @@ class MapVpsFragment : Fragment() {
         }
     }
 
+    // A state: the hint stays up while the phone points too low, and only the hint it put up is taken down.
+    private fun showScanIssue(issue: ScanIssue) {
+        if (issue == ScanIssue.DevicePointedTooLow) {
+            errorTimerJob?.cancel()
+            binding.cameraDebugText.apply {
+                isVisible = true
+                text = pointedTooLowHint
+            }
+        } else if (binding.cameraDebugText.text.toString() == pointedTooLowHint) {
+            binding.cameraDebugText.apply {
+                isVisible = false
+                text = ""
+            }
+        }
+    }
+
     private fun observeVps() {
         viewLifecycleOwner.lifecycleScope.launch {
+            launch {
+                vpsLocationSource.scanIssues.collect { showScanIssue(it) }
+            }
             launch {
                 vpsLocationSource.scanStatuses.collect { status ->
                     Log.d("WEMAP", "onScanStatusChanged. Status: $status")
                     when (status) {
-                        ScanStatus.STARTED -> {
+                        ScanStatus.Started -> {
                             makeCameraVisible(true)
                             createScanningTimer()
                             updateScreenWakeLock()
                         }
-                        ScanStatus.STOPPED -> {
+                        ScanStatus.Stopped -> {
                             makeCameraVisible(false)
                             scanningTimerJob?.cancel()
                             updateScreenWakeLock()
                         }
+                        else -> Unit // statuses a later SDK release may add
                     }
                 }
             }
@@ -508,7 +531,7 @@ class MapVpsFragment : Fragment() {
             return
         }
 
-        val origin = locationManager.lastCoordinate
+        val origin = userLocationManager.lastCoordinate
         if (origin != null) {
             calculateAndDrawItinerary(origin, selectedPoi.coordinate)
             return
@@ -522,7 +545,7 @@ class MapVpsFragment : Fragment() {
                 startScan()
 
                 withTimeout(20.seconds) {
-                    locationManager.coordinates.first()
+                    userLocationManager.coordinates.first()
                 }
             }.onSuccess {
                 calculateAndDrawItinerary(it, selectedPoi.coordinate)
@@ -640,7 +663,7 @@ class MapVpsFragment : Fragment() {
                             val text = "Navigation recalculated - ${event.navigation}"
                             Snackbar.make(mapView, text, Snackbar.LENGTH_SHORT).multiline().show()
                         }
-                        is NavigationEvent.Started -> Unit
+                        else -> Unit // the events this screen ignores, and any a later SDK release adds
                     }
                 }
             }

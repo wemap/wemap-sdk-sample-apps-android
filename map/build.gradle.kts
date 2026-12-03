@@ -74,5 +74,7 @@ dependencies {
     implementation(libs.maplibre.annotation.v9) {
         exclude(group = "org.maplibre.gl", module = "android-sdk")
     }
+    // LevelsScreen draws its circle with TurfTransformation; the Wemap SDKs keep Turf to themselves
+    implementation(libs.maplibre.turf)
 
 }

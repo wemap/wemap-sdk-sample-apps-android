@@ -37,6 +37,7 @@ import com.getwemap.example.map.positioning.VpsLocalMapDownloader
 import com.getwemap.example.map.positioning.VpsLocalSessionRecorder
 import com.getwemap.example.map.positioning.databinding.FragmentMapVpsLocalBinding
 import com.getwemap.sdk.core.awaitLoaded
+import com.getwemap.sdk.core.location.deinit
 import com.getwemap.sdk.core.model.entities.PointOfInterest
 import com.getwemap.sdk.map.MapSession
 import com.getwemap.sdk.map.WemapMapView
@@ -98,7 +99,7 @@ class MapVpsLocalFragment : Fragment() {
     private val applicationContext get() = requireContext().applicationContext
     private val mapView get() = binding.mapView
     private val pointOfInterestManager: MapPointOfInterestManager get() = mapView.pointOfInterestManager
-    private val locationManager: UserLocationManager get() = mapView.locationManager
+    private val userLocationManager: UserLocationManager get() = mapView.userLocationManager
 
     private val sessionViewModel: SessionViewModel by activityViewModels()
     private lateinit var permissionHelper: PermissionHelper
@@ -148,9 +149,7 @@ class MapVpsLocalFragment : Fragment() {
         createPermissionsHelper()
 
         session = sessionViewModel.session!!
-        // makeVpsLocalMapViewConfig, not makeMapViewConfig: offline fixes are sparse, so this sample needs a much
-        // longer stale-state timeout than the other map samples — see Config.makeVpsLocalMapViewConfig.
-        mapView.configure(session, Config.makeVpsLocalMapViewConfig(requireContext()))
+        Config.configureMapView(mapView, session, requireContext())
 
         // Map database directory downloaded in advance (see VpsLocalMapDownloader) — one per map id.
         val mapDir = requireArguments().getString("mapDir")?.let { File(it) }
@@ -185,6 +184,9 @@ class MapVpsLocalFragment : Fragment() {
             runCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
+                // applyVpsLocalUserLocationSettings, not applyUserLocationSettings: offline fixes are sparse, so
+                // this sample needs a much longer stale-state timeout than the other map samples.
+                Config.applyVpsLocalUserLocationSettings(requireContext(), it.userLocationManager)
                 onMapViewReady(it, it.map)
             }.onFailure { error ->
                 val message = "Failed to load MapView with error - $error"
@@ -210,9 +212,9 @@ class MapVpsLocalFragment : Fragment() {
         observeVps()
         // Bind location source to the map to show the blue dot from VPS
         // This action can be done only when mapView is ready
-        locationManager.locationSource = vpsLocationSource
+        userLocationManager.locationSource = vpsLocationSource
         // It enables the blue dot orientation rendering
-        locationManager.renderMode = RenderMode.COMPASS
+        userLocationManager.renderMode = RenderMode.COMPASS
 
         observeUserLocationManager()
         observePointOfInterestManager()
@@ -224,7 +226,7 @@ class MapVpsLocalFragment : Fragment() {
             return@addOnMapClickListener true
         }
 
-        locationManager.addOnCameraTrackingChangedListener(object : OnCameraTrackingChangedListener {
+        userLocationManager.addOnCameraTrackingChangedListener(object : OnCameraTrackingChangedListener {
             override fun onCameraTrackingDismissed() {
                 updateLocateMeButtonIcon()
             }
@@ -234,6 +236,7 @@ class MapVpsLocalFragment : Fragment() {
         })
 
         binding.levelsSwitcher.buildingManager = mapView.buildingManager
+        binding.levelsSwitcher.userLocationManager = mapView.userLocationManager
         binding.locateMe.isEnabled = true
 
         // Moved clear of this screen's own bottom-trailing button stack, which would otherwise sit on top of
@@ -272,7 +275,7 @@ class MapVpsLocalFragment : Fragment() {
 
     // region Location
     private fun locateMeButtonClicked() {
-        if (!locationManager.isEnabled) {
+        if (!userLocationManager.isEnabled) {
             locateUser()
             return
         }
@@ -285,7 +288,7 @@ class MapVpsLocalFragment : Fragment() {
     }
 
     private fun toggleNextUserTrackingMode() {
-        locationManager.cameraMode = when (locationManager.cameraMode) {
+        userLocationManager.cameraMode = when (userLocationManager.cameraMode) {
             CameraMode.NONE -> CameraMode.TRACKING
             CameraMode.TRACKING -> CameraMode.TRACKING_COMPASS
             else /* TRACKING_COMPASS */ -> CameraMode.NONE
@@ -293,8 +296,8 @@ class MapVpsLocalFragment : Fragment() {
     }
 
     private fun enableFollowIfNotAlreadyEnabled() {
-        if (locationManager.cameraMode < CameraMode.TRACKING)
-            locationManager.cameraMode = CameraMode.TRACKING
+        if (userLocationManager.cameraMode < CameraMode.TRACKING)
+            userLocationManager.cameraMode = CameraMode.TRACKING
     }
 
     private fun locateUser(message: String? = null) {
@@ -319,7 +322,7 @@ class MapVpsLocalFragment : Fragment() {
     }
 
     private fun startLocationSource() {
-        locationManager.isEnabled = true
+        userLocationManager.isEnabled = true
     }
 
     private fun startScan() {
@@ -379,7 +382,7 @@ class MapVpsLocalFragment : Fragment() {
     }
 
     private fun updateLocateMeButtonIcon() {
-        val iconID: Int = when (locationManager.cameraMode) {
+        val iconID: Int = when (userLocationManager.cameraMode) {
             CameraMode.TRACKING -> R.drawable.baseline_my_location_24
             CameraMode.TRACKING_COMPASS -> R.drawable.explore_24px
             else /* NONE */ -> R.drawable.location_searching_24px
@@ -395,7 +398,7 @@ class MapVpsLocalFragment : Fragment() {
 
     private fun observeUserLocationManager() {
         viewLifecycleOwner.lifecycleScope.launch {
-            locationManager.errors.collect { error ->
+            userLocationManager.errors.collect { error ->
                 setErrorMessageAndStartTimer(error)
             }
         }

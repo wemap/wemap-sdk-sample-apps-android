@@ -7,7 +7,7 @@ plugins {
 
 // The samples' own release name, CalVer YYYY.M.MICRO — not an SDK version: the SDK pins are in
 // gradle/libs.versions.toml, and the change log names both under each release.
-val samplesVersion = "2026.11.0"
+val samplesVersion = "2026.12.0"
 
 allprojects {
     group = "com.getwemap.example"

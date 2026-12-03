@@ -7,9 +7,11 @@ import com.getwemap.example.common.AppPreferences
 import com.getwemap.example.common.IPreferenceKey
 import com.getwemap.example.common.getBoolean
 import com.getwemap.example.common.getString
-import com.getwemap.example.map.positioning.Config.makeMapViewConfig
 import com.getwemap.sdk.core.configs.SessionConfig
-import com.getwemap.sdk.map.configs.MapViewConfig
+import com.getwemap.sdk.core.location.ProjectionOptions
+import com.getwemap.sdk.map.MapSession
+import com.getwemap.sdk.map.WemapMapView
+import com.getwemap.sdk.map.location.UserLocationManager
 import com.getwemap.sdk.positioning.wemapvpsarcore.configs.VpsConfig
 import com.getwemap.sdk.positioning.wemapvpsarcore.configs.VpsControllerConfig
 import com.getwemap.sdk.positioning.wemapvpsarcore.configs.VpsConveyingDetectorConfig
@@ -46,12 +48,8 @@ object Config {
     fun makeSessionConfig(context: Context): SessionConfig {
         val prefs = AppPreferences.get(context)
         return SessionConfig(
-            prefs
-                .getBoolean(PreferenceKey.IS_ITINERARY_RECALCULATION_ENABLED, true),
-            prefs
-                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED, true),
-            prefs
-                .getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false),
+            graphProjection = if (prefs.getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false))
+                ProjectionOptions() else ProjectionOptions.Disabled,
             pointsOfInterestLoadingTimeout = prefs
                 .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toInt()?.seconds ?: 10.seconds,
             isAnalyticsEnabled = prefs
@@ -59,26 +57,34 @@ object Config {
         )
     }
 
-    fun makeMapViewConfig(context: Context): MapViewConfig {
+    /**
+     * Configures [mapView] for [session].
+     */
+    fun configureMapView(mapView: WemapMapView, session: MapSession, context: Context) {
+        mapView.configure(session)
+    }
+
+    /** Applies the Settings screen's user location values to [userLocationManager], once the map has loaded. */
+    fun applyUserLocationSettings(context: Context, userLocationManager: UserLocationManager) {
         val prefs = AppPreferences.get(context)
-        return MapViewConfig(
-            prefs
-                .getBoolean(PreferenceKey.SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true),
-            prefs.getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLong()?.seconds ?: 5.seconds
-        )
+        userLocationManager.switchesLevelsAutomatically = prefs
+            .getBoolean(PreferenceKey.SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true)
+        userLocationManager.staleStateTimeout = prefs
+            .getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLong()?.seconds ?: 5.seconds
     }
 
     /**
-     * [makeMapViewConfig] with a much longer stale-state timeout, for the offline VPS sample.
+     * [applyUserLocationSettings] with a much longer stale-state timeout, for the offline VPS sample.
      *
      * Offline VPS fixes are **discrete** — one per successful scan, and the movement-aware cadence means a
      * stationary user may go tens of seconds without one. At the 5 s default the blue dot would spend most of
      * a session greyed out as stale, which is misleading: dead reckoning is still tracking the walker between
-     * fixes. (This used to be a `MapConstants.STALE_TIMEOUT_MILLISECONDS` global assignment in the fragment;
-     * in v1 it is a per-view config value, so it belongs here with the other config factories.)
+     * fixes.
      */
-    fun makeVpsLocalMapViewConfig(context: Context): MapViewConfig =
-        makeMapViewConfig(context).copy(staleStateTimeout = VPS_LOCAL_STALE_TIMEOUT)
+    fun applyVpsLocalUserLocationSettings(context: Context, userLocationManager: UserLocationManager) {
+        applyUserLocationSettings(context, userLocationManager)
+        userLocationManager.staleStateTimeout = VPS_LOCAL_STALE_TIMEOUT
+    }
 
     private val VPS_LOCAL_STALE_TIMEOUT = 30.seconds
 
@@ -127,7 +133,7 @@ object Config {
     fun makeVpsLocalConfig(context: Context): VpsLocalConfig {
         val prefs = AppPreferences.get(context)
         // Defaults come from VpsLocalConfig()'s own parameter defaults, so this file never restates an SDK
-        // default — the same reason makeMapViewConfig/makeVpsConfig read the pref and fall back inline.
+        // default — the same reason makeVpsConfig reads the pref and falls back inline.
         val defaults = VpsLocalConfig()
         return VpsLocalConfig(
             minScanInterval = prefs.getString(PreferenceKey.VPS_LOCAL_MIN_SCAN_INTERVAL_MS)
@@ -187,8 +193,6 @@ enum class PreferenceKey: IPreferenceKey {
     USE_WHEELCHAIR,
 
     // Global - Core
-    IS_ITINERARY_RECALCULATION_ENABLED,
-    IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED,
     IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED,
     POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS,
     IS_ANALYTICS_ENABLED,

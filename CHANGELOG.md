@@ -10,6 +10,45 @@ named after the SDK release they shipped with; those older than 1.0.0-beta.1 car
 
 ## [Unreleased]
 
+## [2026.12.0](https://github.com/wemap/wemap-sdk-sample-apps-android/releases/tag/2026.12.0)
+
+### Added
+
+* Examples: the settings open with a *Versions* section — the app, its build and the Wemap SDKs, plus the
+  widgets and MapLibre in the map apps
+
+### Changed
+
+* Sample(Map+Pos): the VPS screens' "hold the phone straight" hint shows while `scanIssues` is
+  `DevicePointedTooLow` and hides when it is not, instead of flashing for a second on every rejected frame
+* Sample(Map): the Compose map screen animates a camera position with a follow and a "frame the map" button and
+  reads the camera from `onCameraChange`; the Compose levels screen restores the camera through `onCameraChange`
+* Examples: the samples use the SDKs' `PascalCase` constants (`ScanStatus.Started`), and every `when` over an SDK
+  type that may grow keeps an `else` branch, as the SDKs now require for any type but `LoadPhase` and `Levels`
+* Examples: the *Map* and *Map+Positioning* apps remember a downloaded offline map by its version, file name and
+  ETag, and the unused GeoJSON itinerary loader is removed
+* Examples: the recalculation and itinerary-projection switches are in the *Map* and *Map+Positioning* apps'
+  *Navigation* settings and apply to each navigation, and the *Positioning* app's projection switch, which no
+  navigation read, is gone
+* Examples: the automatic level switch and stale timeout settings are applied to the map's user-location manager
+  once the map has loaded, instead of to the map's config
+* Examples: the AR navigation settings are applied as a style on the AR view's navigation manager once the view has
+  loaded, instead of to the view's config
+* Examples: the samples read the map centre as the `Coordinate` that `CoreSession.mapCenter` now is
+* Examples: the *Map* and *Map+Positioning* apps' *Navigation* settings take the outdoor off-route distance, and the
+  projection switches set the SDK's projection options
+
+### Fixed
+
+* Examples: the *Map+Positioning* app's levels switcher marks the level the user is on, as the *Map* app's does
+
+### Dependencies
+
+* [Wemap SDKs 1.0.0](https://github.com/wemap/wemap-sdk-sample-apps-android/blob/main/SDK_CHANGELOG.md#100),
+  from 1.0.0-beta.2
+* [Map widgets 0.3.0](https://github.com/wemap/wemap-sdk-sample-apps-android/blob/main/WIDGETS_CHANGELOG.md#030),
+  from 0.2.0
+
 ## [2026.11.0](https://github.com/wemap/wemap-sdk-sample-apps-android/releases/tag/2026.11.0)
 
 ### Added

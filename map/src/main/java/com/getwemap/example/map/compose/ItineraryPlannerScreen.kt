@@ -69,7 +69,6 @@ import kotlinx.coroutines.launch
 fun ItineraryPlannerScreen(session: MapSession, modifier: Modifier = Modifier) {
 
     val context = LocalContext.current
-    val mapViewConfig = remember { Config.makeMapViewConfig(context) }
     var mapView by remember { mutableStateOf<WemapMapView?>(null) }
     var itineraries by remember { mutableStateOf<List<Itinerary>>(emptyList()) }
     var failure by remember { mutableStateOf<SampleFailure?>(null) }
@@ -83,8 +82,8 @@ fun ItineraryPlannerScreen(session: MapSession, modifier: Modifier = Modifier) {
         WemapMap(
             session = session,
             modifier = Modifier.fillMaxSize(),
-            config = mapViewConfig,
             onLoaded = { view ->
+                Config.applyUserLocationSettings(context, view.userLocationManager)
                 // Bottom-start, unlike the other map samples, which only inset the compass below the app bar:
                 // this screen's form card is permanent and spans the top, so a compass anchored there stays
                 // behind it. The corner is free because the SDK hides the MapLibre logo and puts attribution
@@ -139,7 +138,7 @@ fun ItineraryPlannerScreen(session: MapSession, modifier: Modifier = Modifier) {
                     .padding(dimensionResource(CommonR.dimen.overlay_inset))
             ) {
                 LevelsSwitcher(
-                    state = rememberLevelsSwitcherState(view.buildingManager, view.locationManager),
+                    state = rememberLevelsSwitcherState(view.buildingManager, view.userLocationManager),
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )
                 // After the rail, so it is drawn over it.

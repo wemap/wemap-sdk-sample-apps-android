@@ -5,6 +5,258 @@ This log covers the **Wemap SDKs for Android** the sample apps depend on. The sa
 
 ---
 
+## 1.0.0
+
+### Breaking changes
+
+* Map: `MapSession.createPackdataService(mapId, environment)` is `createPackdataService(context, mapId,
+  environment)`
+* SDKs: the public enums are value classes with `PascalCase` constants — `ScanStatus.STARTED` is
+  `ScanStatus.Started` — and have no `entries`, `valueOf` or `name`; a `when` over any of them, or over any public
+  sealed type but `LoadPhase` and `Levels`, needs an `else` branch, since a 1.x minor release may add a case
+* Core: `Incline.toStepDirection()` and `Incline.localizableId` are no longer public
+* SDKs: a request a Wemap backend answers with a failed HTTP status throws the new
+  `WemapError.RequestFailed(statusCode, reason)`, `reason` being the server's description when its body carries one,
+  instead of Retrofit's `HttpException` — map data, POIs, buildings, POI images, routing graph and rules, directions,
+  offline packdata and the VPS; a VPS failure still reaches you wrapped in `VpsARCoreLocationSourceError`
+* Pos(VPS): `VpsARCoreLocationSourceError.TiltTooHigh` is gone from `errors`, where it was reported on every
+  rejected camera frame; `scanIssue` / `scanIssues` report `ScanIssue.DevicePointedTooLow` while a foreground scan
+  points too low, and `ScanIssue.None` once it no longer does. `errors` carries events only, one value per failure
+* SDKs: implementing one of the SDK's manager, provider and service interfaces needs
+  `@OptIn(InternalWemapApi::class)` and is no longer supported, since a 1.x minor release may add members to them;
+  calling them needs no opt-in
+* Core: a `LocationSource` of your own implements `onStart(listener)`, `onStop()` and `onRelease()`, which the SDK
+  calls, reports to the `LocationSourceListener` passed to `onStart` instead of a `listener` property the SDK sets,
+  and names the `coreSession` it reports to; what it reports is projected on the itinerary or the graph like the
+  SDK's own sources, and the SDK keeps `isStarted`. Apps keep calling `start()`, `stop()` and `deinit()`, now
+  extensions on `LocationSource` imported from `com.getwemap.sdk.core.location` with `coordinates`, `attitudes`
+  and `errors`: `deinit()` stops the source and removes it from its session's views before `onRelease()`, the
+  same way for every source
+* SDKs: `Itinerary`, `Leg`, `Destination`, `CoordinateWithItineraryInfo`, `PointOfInterestWithItineraryInfo`,
+  `Packdata`, `Segment`, `LegSegment`, `Heading` and `Step.Direction.fromAngle` can no longer be created or copied
+  outside the SDK, and `Segment` can no longer be subclassed; build an itinerary from your own map with
+  `Itinerary.fromSegments(origin, destination, segments)` and its segments with `LegSegment.fromCoordinates`
+* Core: two `Itinerary` instances are equal only when they are the same instance, so removing an itinerary from the
+  map needs the instance you added; `Itinerary` and `NavigationInfo` are no longer data classes, so they cannot be
+  destructured, and two `NavigationInfo` snapshots no longer compare by value
+* SDKs: the models are no longer `@Serializable` and have no `serializer()`, and `GeoJsonItinerarySerializer`,
+  `ItinerarySerializer`, `QuaternionSerializer` and `Step.Kind.Serializer` are removed
+* Core: `PointOfInterest.externalData` is the raw JSON `String?` instead of a kotlinx `JsonElement`, and the SDKs no
+  longer put kotlinx-serialization on your compile classpath
+* Core: `PointSpan` is no longer public, nor are the `Point.bounds(span)`, `Point + span` and `Point - span`
+  extensions over it
+* GeoAR: `ARPointOfInterestManager.setScaleDistanceRatioForFixedSize` is removed; the ratio is fixed, as on iOS
+* Core: `CoreSession.mapCenter` is a `Coordinate` instead of MapLibre's geojson `Point`, `Coordinate.copy` takes
+  `latitude` and `longitude` instead of a `point`, and `Coordinate.point`, the `Coordinate(point, …)` constructor
+  and the helpers on geojson and `Location` types — `Point.toCoordinate()`, `toLocation()`, `distanceTo`,
+  `destination` and `bearing`, `BoundingBox.center`, `Location.toPoint()` and `Location.copy()` — are no longer
+  public; `Coordinate`'s own `latitude`, `longitude`, `distanceTo`, `destination` and `bearingTo` replace them
+* Core: the free functions over `Quaternion` and `Double3` — `normalize`, `inverse`, `cross`, `slerp` and the rest —
+  are no longer public, as on iOS; the two types and their operators still are
+* Map: `BoundingBox.toLatLngBounds()` is no longer public
+* Pos(VPS): `TrackingState.isTracking` is no longer public; compare with `TrackingState.TRACKING`
+* Core: `NavigationError.Unknown`, which the SDK never threw, is removed
+* Core: recalculation and projection onto the itinerary are options of each navigation:
+  `NavigationOptions.recalculation` (`RecalculationOptions.Disabled` turns it off) and `projection`
+  replace the two `SessionConfig` flags, `userPositionThreshold` and `navigationRecalculationTimeInterval` are
+  `RecalculationOptions.indoorOffRouteDistance` and `minimumInterval`, and a `minimumInterval` below 5 seconds is
+  raised to 5 seconds
+* Map: the automatic level switch and the stale timeout are settable `UserLocationManager` properties,
+  `switchesLevelsAutomatically` and `staleStateTimeout`, applied from the next fix, so they can follow a location
+  source swapped at runtime; `MapViewConfig` is no longer public, and `WemapMapView.configure` and `WemapMap` take
+  no `config`
+* GeoAR: how the AR view draws a navigation is an `ARNavigationStyle` set on `ARNavigationManager.style`, which can
+  change at any time and applies to the navigation already shown; `navigationVisibilityDistance` is `visibilityDistance`,
+  the arrow's `xPercentageOfView` and `yPercentageOfView` are `horizontalPosition` and `verticalPosition`,
+  `GeoARViewConfig` is no longer public, and `GeoARView.configure` and `WemapGeoAR` take no `config`
+* SDKs: renamed to the iOS names:
+  * Core: `SelectionMode` → `PointOfInterestSelectionMode`
+  * Map: `WemapMapView.locationManager` → `userLocationManager`
+  * Map: `UserLocationViewStateStyle.bearingColor` → `headingColor`
+* Core: `Step.getNavigationInstructions` takes the `locale` to use, before `includeStreetNames`, and
+  `NavigationInstructionsHandler` is no longer public
+* SDKs: `Heading.fromDeviceAttitude` (use `Attitude.toHeading()`), `Step.Direction.horizontalDirectionLocalizableId`
+  and `turnSharpnessLocalizableId`, `Step.Kind.localizableKey`, `Itinerary.legsSegments`,
+  `PointOfInterestSelectionMode.next()`, `ARPointOfInterestManager.looksAtCamera` and
+  `MapPointOfInterestManager.defaultZoom` are no longer public
+* Core: how the user's location is projected onto a route is a `ProjectionOptions` — `NavigationOptions.projection`
+  for the itinerary, and `SessionConfig.graphProjection`, which replaces `isUserLocationProjectionOnGraphEnabled`,
+  for the venue's graph
+* Map: `UserLocationManager.locationStates` is a `StateFlow` that starts with the current state
+* Pos(VPS): `VpsARCoreLocationSource.cameraTrackingStates` is a `StateFlow` that starts with the current state,
+  `STOPPED` before ARCore runs
+* SDKs: no module publishes the `version_name` string resource any more; read `WemapSDKs.version`
+* Core: `Coordinate`'s `equals` is exact, so a `HashSet` or `HashMap` of coordinates finds every one it holds;
+  compare within a tolerance with `isApproximatelyEqual(other, tolerance, altitudeTolerance)`
+* Map(Compose): `MapCameraPositionState` holds a `MapCameraPosition` instead of the camera, and `WemapMap`'s
+  `initialCamera` and `cameraUpdateFrequency` are `initialCameraPosition` and `cameraChangeFrequency`
+* Map: `MapCameraState` equality is exact rather than tolerant
+* SDKs: calling the SDK off the main thread now fails immediately with an `IllegalStateException` saying so —
+  creating a session, reading a view's managers, starting or stopping a location source or a navigation, selecting
+  or unselecting a POI, and setting the POI selection mode
+* Core: `PointOfInterestType.value` is `rawValue`, as on iOS
+* Core: Turf, GeoJSON and kotlin-math no longer reach your compile classpath through `:core`; declare them if you
+  use them. `:map` still brings GeoJSON, through MapLibre
+
+### Added
+
+* Core: `RecalculationOptions.outdoorOffRouteDistance`, the distance beyond which an outdoor user is off route,
+  50 meters by default as before
+* Map: `BuildingError`, emitted on `BuildingManager.errors` for a building with invalid data
+* Core: `WemapSDKs.version`, the version of the Wemap SDKs running in the app
+* Map(Compose): `MapCameraPosition` — `Automatic`, `Camera`, `Fit`, `FollowUser`, `Idle` — what the camera
+  should do; `MapCameraPositionState.animate` animates one, and `WemapMap`'s `onCameraChange` delivers the camera
+* Map: `MapCameraState` is `Parcelable`
+* SDKs: the *What v1 covers* guide says what every 1.x release keeps, what a minor release may add, and which
+  permissions each module merges into your manifest; *Declaring Data Safety* names the location permissions the map
+  brings in
+
+### Changed
+
+* Pos(VPS Local): `com.getwemap.sdk.positioning:wemap-vps-local` is `1.0.0-alpha.6` — still on its own
+  `-alpha.N` version, so update it by that version
+* SDKs: a 1.x minor release may raise the minimum Kotlin and Android Gradle plugin, and its CHANGELOG says so; a patch
+  release never does, and `minSdk` 24 and the JVM target stay the minimum until 2.0
+* Core: the user's location is projected onto the itinerary or the graph only within a maximum distance, 15 meters
+  indoors and 50 outdoors by default (`ProjectionOptions.indoorMaxDistance` and `outdoorMaxDistance`); beyond it the
+  user indicator leaves the route, a location the itinerary does not project is tried on the graph, and the
+  navigation info counts the distance between the user and the itinerary
+* Core: `SimulationOptions.repeatDelay` defaults to 2 seconds instead of 5
+* Pos(VPS): `VpsARCoreLocationSource.forceUpdatePosition` is no longer deprecated and stays supported
+* SDKs: an app needs Kotlin 2.2 or later, down from 2.3
+* SDKs: analytics stays on by default for the whole 1.x line; set `isAnalyticsEnabled` to `false` to turn it off
+* Core: `LoadPhase` and `Levels` are closed for 1.x, so a `when` over either needs no `else`
+* Core: a step with no direction but a level difference is instructed as going up or down rather than as a turn
+* Pos(VPS): a minimum inclination angle below 50°, a `backgroundScanTimeInterval` below 10 s or a
+  `backgroundScanFailureResetThreshold` above 20, from `VpsControllerConfig` or the map, is moved to that bound and
+  logged
+* Pos(VPS)+GeoAR: `cameraImageMaxSizeSmallerSide`, `jpgImageCompressionQuality`, the static detector's
+  `windowDuration` and `visibilityDistance`, from the config or the map, are held to the range their documentation
+  states, with a moved value logged. A JPEG quality
+  outside 0–100, a `cameraImageMaxSizeSmallerSide` of 0 or a negative `windowDuration` no longer crashes the VPS
+* SDKs: `pointsOfInterestLoadingTimeout`, `staleStateTimeout`, `slowConnectionTimeout`, the conveying detector's
+  `duration` and `navigationInfoUpdatesInterval`, `Duration.INFINITE` included, are held to the range their
+  documentation states, with a moved value logged. A zero timeout no longer fails every map load or greys the user
+  location at once, and a conveying `duration` that is not a whole number of seconds is no longer truncated when
+  the ride is extrapolated
+* SDKs: an out-of-range VPS distance threshold, location accuracy, conveyor buffer or exclusion, static geofence
+  radius or AR arrow placement is held to the range its documentation states, and a
+  `notPositioningDistanceThreshold` below `degradedDistanceThreshold` is raised to it; a moved value is logged
+* Map: tapping a POI recenters on it without changing the zoom, and `selectPoi` or `centerToPoi` without a `zoom`
+  zooms in to 18 only when the map is further out, never out; `zoom` is now `Double?`, `null` by default
+* SDKs: every public stream follows one contract, described in *Getting started* §
+  Collecting the SDK's streams:
+  * a `Flow` completes when its owner ends — its view is destroyed, the last view sharing its manager is destroyed,
+    its location source is deinitialized, or for `coordinates`, `attitudes` and `errors`, its session; a `StateFlow`
+    never completes
+  * `PointOfInterestManager.visibilityUpdates` no longer replays the current set; read `getVisiblePois()`
+  * `coordinates` and `attitudes` no longer replay a fix once the location source stops or is replaced
+  * an event stream drops its oldest value for a collector 8 values behind, not its newest, and
+    `NavigationManager.navigationInfoUpdates` is one, so it no longer skips an update for a slow collector
+* Core: `ItineraryProvider.itineraries` throws `DirectionsServiceError.NoItinerariesFound` instead of returning an
+  empty list
+* Map+GeoAR: reading a view's manager before it has a session, before it loaded or after it was destroyed, or
+  `WemapMapView.isOffline` before it has a session, throws an `IllegalStateException` worded as on iOS,
+  `"<property> accessed <reason>. <hint>"`
+* Map: a POI filter change or a level switch takes about half the main-thread time it took
+
+### Fixed
+
+* GeoAR: the AR navigation's directional arrow sometimes did not show, or sat off its place on the screen, when
+  the AR view opened on a navigation already started
+* GeoAR: without VPS, points of interest and the navigation sat off what they mark in the camera image, the more so
+  toward the screen's edges; the camera image there is no longer stabilized
+* GeoAR: after switching from VPS to another location source, points of interest and the navigation sat off what
+  they mark
+* GeoAR: switching from a location source without a camera of its own to VPS right after the AR view opened could
+  leave the camera in use, and VPS then showed no camera image
+* SDKs: an itinerary request no longer fails after about 10 seconds whatever `startNavigation(timeout:)` says. The
+  itinerary request now has `timeout` to finish, 30 seconds by default, and 30 seconds for `computeItineraries`,
+  `PointOfInterestManager.sortPoisByGraphDistance` and `sortPoisByDuration`, and the `ItineraryProvider` calls; past
+  it they throw a `java.net.SocketTimeoutException`, which is also the cause of a
+  `NavigationError.FailedToRecalculateNavigation` whose recalculation timed out. An offline map's computation cannot
+  be interrupted, so it reports the timeout once it ends. `timeout` no longer counts the wait for the user's
+  location. Every other request now waits up to 20 seconds without data, up from 10, so a VPS request with no
+  answer is reported as `ConnectionTimeout` after 20 seconds
+* SDKs: cancelling a `startNavigation` that waits for the user's location no longer throws a
+  `NavigationError.FailedToRetrieveUserLocation`, which could crash the app from a cancelled coroutine
+* Core: stopping a navigation while it is being recalculated no longer emits a
+  `NavigationError.FailedToRecalculateNavigation` on `errors`
+* Pos(VPS): `VpsARCoreLocationSource.checkAvailability` and `checkAvailabilityAsync` no longer answer
+  `UNSUPPORTED_DEVICE_NOT_CAPABLE` when the device's step detector is missing or not yet usable — from API 29 it
+  needs `ACTIVITY_RECOGNITION` — since the VPS runs without dead reckoning; they answer ARCore's availability
+* Pos(GPS): `GpsLocationSource` no longer reads as started when its location request fails, for instance before
+  the location permission is granted, so starting it again after the grant works
+* Pos(Fused GMS): `GmsFusedLocationSource` no longer reads as started when started before the location permission
+  is granted, so starting it again after the grant works
+* Pos(VPS): `SlowConnectionDetected` was also reported during the background rescans the user never started; it is
+  now reported only during a scan started with `startScan()`
+* Pos(VPS): stopping a scan while a VPS request was in flight reported `VpsARCoreLocationSourceError.Unknown`; it
+  reports nothing
+* Pos(VPS): a VPS request that timed out reported `Unknown` instead of `ConnectionTimeout`
+* Pos(VPS Local): where the step detector is listed but `ACTIVITY_RECOGNITION` is not granted, the warning that
+  dead reckoning is off names the missing permission
+* Core: two itineraries built with `Itinerary.fromSegments` are equal only when their segments are, so assigning
+  `VpsARCoreLocationSource.itinerary` one that differs only in a segment's step kind or level difference is no
+  longer ignored
+* Core: offline routing no longer fails to load its rules when a rule matches a value of `false`
+* Map: `PackdataService.downloadPackdata()` no longer reports a failed HTTP status as a `SerializationException`,
+  and `isNewPackdataAvailable(eTag)` no longer answers `true` when the server fails — both throw
+  `WemapError.RequestFailed`
+* Core: a response naming a step direction, incline, travel mode, routing preference or POI type the SDK does not
+  know no longer fails; the value reads as one this release does not know, a travel mode as the new
+  `TravelMode.Unknown`;
+  an unknown direction is instructed and drawn in AR from the step's level difference or angle, and an unknown
+  incline counts as none
+* Core: offline routing no longer fails when its rules file holds a rule action the SDK does not know; that rule is
+  skipped
+* Map: one building with invalid data no longer hides every building around it; it is shown on its level closest
+  to 0, or left out when it has no levels, and reported on `BuildingManager.errors`
+* Pos(VPS): a `VpsStaticPositionDetectorConfig.windowDuration` that is not a whole number of seconds is no
+  longer truncated — 500 ms no longer reports the user as static on every frame — and the static-position detector
+  no longer loses track of time on a device that has been running for days
+* Map: `MapSession.create(context, offlineZip)` no longer depends on the order of the zip's entries — a file at
+  its root broke it — and loads a zip with or without a top-level folder; each map's pack is extracted into a
+  folder of its own that a newer pack of the same map replaces, rather than overlaying the previous one's files,
+  and a zip entry whose path leads outside that folder is rejected
+* GeoAR: `ARLocationManager.errors` no longer loses the errors reported while the location source is swapped
+* Map: `UserLocationManager.errors` no longer misses an error reported while the map finishes loading
+* Map: `cameraStates(MapUpdateFrequency.Continuous)` delivers the camera the map settles on
+* Map+GeoAR: with a `WemapMapView` and a `GeoARView` on one session, destroying one no longer stops the other's
+  navigation info updates, arrival and recalculation, nor its points of interest from downloading
+* Map: a map opened after its location source stopped showed the user's last position while its levels switcher
+  marked that position's level as current; it now shows that last position stale, with
+  `UserLocationManager.locationState` `Stale`, until the next fix
+* Map: the attribution dialog's title shows the Map SDK's own version, not another Wemap module's
+* Core: points of interest, tags, map data and itineraries missing an optional field no longer fail to load
+* Core: starting or recalculating a navigation that the itinerary service answered with no itinerary failed with a
+  `NoSuchElementException`
+* Map: a building whose bounding box also gives altitudes got a wrong extent
+* Pos(VPS): some frames the VPS rejected were reported on `errors` instead of being retried silently, and a VPS level
+  without a coverage geometry no longer fails to load
+* Pos(VPS): a VPS answer without a rotation no longer places the user with a wrong orientation; it is reported as
+  `VpsARCoreLocationSourceError.Unknown` on `errors`
+* Core: a malformed itinerary or graph response from the backend could crash the app;
+  `itinerariesInfoToMultipleDestinations` and `itinerariesInfoToMultiplePois` now return one entry per destination,
+  in the order given
+* GeoAR: reading a `GeoARView` manager after `destroy()` reported an SDK bug instead of the destroyed view
+* SDKs: an offline map whose files the SDK could not locate could crash the app when its map loaded, and quietly
+  loaded its directions and points of interest online; creating its session now throws
+* Map: opening the same offline map a second time while its first session was still alive deleted the files that
+  session was reading
+* Map: an offline map whose extraction was interrupted left its unzipped files on the device; a later extraction
+  deletes them
+
+### Dependencies
+
+* Core
+  * kotlinx-serialization 1.12.0 -> 1.13.0
+* Map
+  * MapLibre 13.7.1 -> 13.8.0, with Vulkan fixes: layers drawn at the wrong depth, symbol opacity and feature-state
+    changes that could fail to show, and the three fixes MapLibre had shipped only on its 13.5 line
+  * AndroidX Lifecycle 2.11.0 -> 2.11.1
+  * AndroidX Core is an `api` dependency, for the `Insets` of `MapCameraPosition.Fit`
+
 ## 1.0.0-beta.2
 
 ### Breaking changes
