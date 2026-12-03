@@ -10,6 +10,13 @@ named after the SDK release they shipped with; those older than 1.0.0-beta.1 car
 
 ## [Unreleased]
 
+### Changed
+
+* Examples: the Compose samples build with Compose BOM 2026.09.00, the minimum the Wemap Compose modules
+  document, instead of 2026.06.01
+* README: the requirements name the Wemap SDKs' minimums (AGP 9.1, Kotlin 2.2, `compileSdk` 37), the JDK 21 that
+  Gradle downloads, and the ARCore device the VPS and AR samples need
+
 ## [2026.12.0](https://github.com/wemap/wemap-sdk-sample-apps-android/releases/tag/2026.12.0)
 
 ### Added

@@ -26,7 +26,7 @@ fragmentKtx = "1.9.0"
 material = "1.14.0"
 navigationFragmentKtx = "2.10.2"
 preferenceKtx = "1.2.1"
-composeBom = "2026.06.01"
+composeBom = "2026.09.00"
 activityCompose = "1.13.0"
 
 [libraries]

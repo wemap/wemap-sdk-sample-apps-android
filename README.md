@@ -6,8 +6,14 @@
 
 * Android Studio Panda 2 (2025.3.2) or newer — the first release that supports the project's Android Gradle
   Plugin 9.1
-* JDK 17 to run Gradle
-* A device or emulator on Android 7.0 (API 24) or newer
+* JDK 17 or newer to launch Gradle. The build itself runs on JDK 21, which Gradle downloads on first use
+  ([`gradle-daemon-jvm.properties`](./gradle/gradle-daemon-jvm.properties))
+* The Wemap SDKs' minimums: Android Gradle Plugin 9.1, Kotlin 2.2 and `compileSdk` 37 — the samples build with
+  AGP 9.1.1 and Kotlin 2.2.21, and Android Studio installs the SDK platform at the first sync
+* A device or emulator on Android 7.0 (API 24) or newer. The VPS and AR samples (Positioning, Positioning+AR, and
+  the VPS (ARCore) source in Map+Positioning) need a physical
+  [ARCore-supported device](https://developers.google.com/ar/devices), and the Fused GMS sources need Google Play
+  services
 
 ## Installation
 
@@ -15,7 +21,7 @@
 
 * open project in `Android Studio`
 
-* specify `mapId` and `token` in [`common Constants`](./common/src/main/java/com/getwemap/example/common/Constants.kt)
+* specify `MAP_ID` and `TOKEN` in [`common Constants`](./common/src/main/java/com/getwemap/example/common/Constants.kt)
 
 * build and run desired example app
 
@@ -35,7 +41,9 @@ worked example of the migration. The three changes you will meet first:
   each app's `Config.kt` builds a config at session or view creation time.
 
 The full guide, ordered so each step leaves your project compiling, is part of the
-[Wemap SDKs for Android documentation](https://developers.getwemap.com/docs/android-native/1.x/getting-started).
+[Wemap SDKs for Android documentation](https://developers.getwemap.com/docs/android-native/getting-started).
+What changed in each release is in [`SDK_CHANGELOG.md`](./SDK_CHANGELOG.md) and, for the map widgets,
+[`WIDGETS_CHANGELOG.md`](./WIDGETS_CHANGELOG.md).
 
 ## Examples
 
