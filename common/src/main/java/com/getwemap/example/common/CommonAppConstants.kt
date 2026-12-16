@@ -1,5 +1,7 @@
 package com.getwemap.example.common
 
 object CommonAppConstants {
-    var SIMULATOR_DEVIATION_RANGE: Double = 20.0
+    const val DEFAULT_SIMULATOR_DEVIATION_RANGE = 20.0
+
+    var SIMULATOR_DEVIATION_RANGE: Double = DEFAULT_SIMULATOR_DEVIATION_RANGE
 }

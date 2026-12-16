@@ -10,12 +10,73 @@ named after the SDK release they shipped with; those older than 1.0.0-beta.1 car
 
 ## [Unreleased]
 
+## [2026.12.1](https://github.com/wemap/wemap-sdk-sample-apps-android/releases/tag/2026.12.1)
+
 ### Changed
 
+* Sample(Map): the points of interest screen is a searchable list in a sheet over the map that selects,
+  highlights, hides and filters POIs by one of the map's own tags, with a chip per state to reset it, and keeps
+  all of it across a rotation
+* Sample(Map): the offline map's download button shows the percentage downloaded
+* Sample(Map): several offline maps are kept side by side, and the one loaded offline is the map id typed in the
+  field. An offline map downloaded by an earlier version has to be downloaded again, and its file is deleted at the
+  next download
 * Examples: the Compose samples build with Compose BOM 2026.09.00, the minimum the Wemap Compose modules
   document, instead of 2026.06.01
 * README: the requirements name the Wemap SDKs' minimums (AGP 9.1, Kotlin 2.2, `compileSdk` 37), the JDK 21 that
   Gradle downloads, and the ARCore device the VPS and AR samples need
+
+### Fixed
+
+* Sample(Map): checking for an offline map's updates and downloading it use the map id typed in the field, not the
+  first one used since the screen opened
+* Sample(Map): the Prod/Dev switch selects the backend again, for sessions, itineraries and offline map downloads;
+  it had done nothing since 1.0.0-beta.1. Dev starts with an empty map id, as the sample's own map is on Prod only
+* Sample(Map): the offline map's button offers to check for updates right after a download, and the first screen's
+  switches keep matching their labels when it is shown again
+* Examples: leaving a screen no longer crashes the app while it waits for something: a map, an itinerary, a
+  navigation's start, an offline map's download or update check
+* Sample(Map)+Sample(MapPositioning): an offline map's update is offered only for the map id it was found for
+* Sample(Map)+Sample(MapPositioning): Load map stays disabled while a map loads, and offline until the map typed in the
+  field is downloaded
+* Sample(Map+Pos, Pos): an answer about ARCore that comes after the first screen was left no longer loads a
+  map when that screen is shown again
+* Sample(Map, Map+Pos): a map opens with the location source selected when Load map was tapped, not one
+  picked while it was loading
+* Sample(Map)+Sample(MapPositioning): the first screen says that an offline map is being saved when it is shown again
+  meanwhile
+* Examples: a setting left empty or with an invalid number uses its default value instead of crashing the app
+* Sample(Map+Pos, Pos, Pos+AR): Load map asks for a valid map id when the field has none, instead of doing
+  nothing
+* Sample(Map): a simulator deviation range that is negative uses the default too, instead of crashing the app when a
+  navigation starts
+* Sample(Pos+AR): a navigation that fails to start says why, and can be started again
+* Sample(Pos+AR): Start navigation is enabled only with a POI selected and no navigation running or
+  starting; on the VPS screen of Pos+AR, only with a VPS position too
+* Sample(Pos+AR): refusing the camera permission on the VPS screen no longer crashes the app
+* Examples: rotating while a permission dialog is open no longer counts as granting the permission
+* Sample(Map+Pos): tapping the itinerary button twice no longer draws two itineraries
+* Sample(Map+Pos): an offline VPS database download cancelled from its notification no longer shows as downloading
+  for good
+* Sample(Map+Pos): an offline VPS database still downloading is no longer offered as ready after the first screen was
+  rotated or left; the screen shows the download's progress again
+* Sample(Map, Map+Pos, Pos): a map or VPS screen releases its location source when it is left or rotated
+* Sample(Pos+AR): Start scanning stays disabled while a scan is running
+* Sample(Map+Pos): a question dismissed with Back counts as refused; after the one about a long scan, the scan stops
+* Sample(Map+Pos): unselecting a POI while its itinerary is computed no longer crashes the app
+* Sample(Map+Pos): with VPS Local selected, a typed map id that has no offline VPS database is no longer replaced when a
+  download ends or the first screen is shown again
+* Sample(Map)+Sample(MapPositioning): an offline map's update that cannot be saved leaves the stored map as it was
+* Sample(Map)+Sample(MapPositioning): a downloaded offline map no longer leaves a second copy of its file in the
+  app's cache
+* Examples: an app reopens on its first screen, instead of crashing, after the system destroyed it in the
+  background
+
+### Dependencies
+
+* [Wemap SDKs 1.1.0](https://github.com/wemap/wemap-sdk-sample-apps-android/blob/main/SDK_CHANGELOG.md#110), from 1.0.0
+* [Map widgets 0.4.0](https://github.com/wemap/wemap-sdk-sample-apps-android/blob/main/WIDGETS_CHANGELOG.md#040),
+  from 0.3.0
 
 ## [2026.12.0](https://github.com/wemap/wemap-sdk-sample-apps-android/releases/tag/2026.12.0)
 

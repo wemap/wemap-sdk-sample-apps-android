@@ -10,4 +10,11 @@
          which spans that edge - iOS's `collapsedSheetHeight`. Both itinerary planners lift their controls and
          MapLibre's bottom ornaments by it. -->
     <dimen name="poi_sheet_bar_clearance">72dp</dimen>
+    <!-- The collapsed points of interest sheet of the POIs screen: its grabber and its header, and how far that
+         screen lifts MapLibre's bottom ornaments. -->
+    <dimen name="pois_sheet_peek_height">64dp</dimen>
+    <!-- How far above its collapsed height that sheet has all of its contents opaque. -->
+    <dimen name="pois_sheet_fade_distance">40dp</dimen>
+    <!-- Between framed POIs and the edges of what the POIs screen leaves of its map. -->
+    <dimen name="pois_fit_padding">48dp</dimen>
 </resources>

@@ -28,6 +28,7 @@ import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.R as CommonR
 import com.getwemap.example.common.map.GlobalOptions
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.map.databinding.FragmentItineraryPlannerBinding
 import com.getwemap.example.map.R
 import com.getwemap.example.map.insetOverlayClearOfBars
@@ -146,7 +147,7 @@ class ItineraryPlannerFragment : MapFragment() {
         }
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
                 onMapViewReady(it)
@@ -163,7 +164,7 @@ class ItineraryPlannerFragment : MapFragment() {
     private fun onMapViewReady(mapView: WemapMapView) {
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.itineraryManager.searchRuleNames()
             }.onSuccess {
                 println("Available rule names - $it")
@@ -361,7 +362,7 @@ class ItineraryPlannerFragment : MapFragment() {
         }
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 navigationManager.startNavigation(
                     itinerary,
                     options = GlobalOptions.navigationOptions(requireContext()),

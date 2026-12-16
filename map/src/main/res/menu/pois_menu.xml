@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="HardcodedText">
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/selectionModeSingle"
+            android:title="Single selection"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/selectionModeMultiple"
+            android:title="Multiple selection"
+            app:showAsAction="never" />
+    </group>
+    <item
+        android:id="@+id/selectOnTap"
+        android:checkable="true"
+        android:title="Select on tap"
+        app:showAsAction="never" />
+</menu>

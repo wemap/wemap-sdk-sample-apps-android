@@ -19,6 +19,8 @@ object AlertFactory {
             .setMessage(message)
             .setPositiveButton(positiveText) { _, _ -> continuation.resume(Unit) }
             .setNegativeButton(negativeText) { _, _ -> continuation.resumeWithException(Throwable(errorMessage)) }
+            // Back, or a tap outside the dialog
+            .setOnCancelListener { continuation.resumeWithException(Throwable(errorMessage)) }
             .show()
 
         continuation.invokeOnCancellation { dialog.dismiss() }

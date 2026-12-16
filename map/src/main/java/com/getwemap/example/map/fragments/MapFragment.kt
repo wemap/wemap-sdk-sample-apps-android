@@ -10,11 +10,13 @@ import com.getwemap.example.common.CommonAppConstants
 import com.getwemap.example.common.PermissionHelper
 import com.getwemap.example.common.map.SessionViewModel
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.map.Config
 import com.getwemap.example.map.LocationSourceType
 import com.getwemap.example.map.insetOrnamentsClearOfBars
 import com.getwemap.sdk.core.awaitLoaded
 import com.getwemap.sdk.core.location.LocationSource
+import com.getwemap.sdk.core.location.deinit
 import com.getwemap.sdk.core.location.simulation.SimulationOptions
 import com.getwemap.sdk.core.location.simulation.SimulatorLocationSource
 import com.getwemap.sdk.map.MapSession
@@ -52,6 +54,8 @@ abstract class MapFragment : Fragment() {
 //        48.84045277048898, 2.371600716985739
 //    )
 
+    private var installedSource: LocationSource? = null
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -68,7 +72,7 @@ abstract class MapFragment : Fragment() {
 //        mapView.cameraBounds = maxBounds
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
                 // The compass and attribution are inside the map, so they need the insets applied to their own
@@ -98,11 +102,12 @@ abstract class MapFragment : Fragment() {
             SimulationOptions(deviationRange = -rangeBound/2 .. rangeBound/2)
         }
 
-        val source: LocationSource? = when (locationSource) {
+        val source = when (locationSource) {
             LocationSourceType.SIMULATOR -> SimulatorLocationSource(session, simulationOptions)
             LocationSourceType.SYSTEM_DEFAULT -> null
             LocationSourceType.FUSED_GMS -> GmsFusedLocationSource(requireContext(), session)
         }
+        installedSource = source
         mapView.userLocationManager.apply {
             this.locationSource = source
             isEnabled = true
@@ -113,6 +118,13 @@ abstract class MapFragment : Fragment() {
 
     open fun locationManagerReady() {
         // no-op
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        // The session outlives this view and would keep the source
+        installedSource?.deinit()
+        installedSource = null
     }
 
     // region Permissions

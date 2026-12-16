@@ -69,13 +69,38 @@ object VpsLocalMapDownloader {
     fun mapDir(context: Context, mapId: Int): File =
         File(context.getExternalFilesDir(null), "$MAPS_SUBDIRECTORY/$mapId")
 
-    /** Whether every file of [mapId]'s dataset is already on the device. */
-    fun isAvailable(context: Context, mapId: Int): Boolean = missingFiles(context, mapId).isEmpty()
+    /** Whether every file of [mapId]'s dataset is on the device, and none is still being written. */
+    fun isAvailable(context: Context, mapId: Int): Boolean =
+        missingFiles(context, mapId).isEmpty() && runningDownloads(context, mapId).isEmpty()
 
     /** Files of [mapId]'s dataset that still have to be downloaded. */
     fun missingFiles(context: Context, mapId: Int): List<String> {
         val dir = mapDir(context, mapId)
         return REQUIRED_FILES.filter { !File(dir, it).exists() }
+    }
+
+    /**
+     * Ids of the downloads of [mapId]'s dataset that have not ended, those started by an earlier screen or run
+     * of the app included: `DownloadManager` carries on without either.
+     */
+    fun runningDownloads(context: Context, mapId: Int): List<Long> {
+        val dataset = datasetFor(mapId)
+            ?: return emptyList()
+
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val unfinished = DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or
+                DownloadManager.STATUS_PAUSED
+        val result = mutableListOf<Long>()
+        dm.query(DownloadManager.Query().setFilterByStatus(unfinished)).use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+            // The source address: a download that has not begun has no local one yet
+            val uriIdx = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)
+            while (cursor.moveToNext()) {
+                if (cursor.getString(uriIdx).startsWith("${dataset.baseUrl}/"))
+                    result.add(cursor.getLong(idIdx))
+            }
+        }
+        return result
     }
 
     /** Map ids whose dataset is fully downloaded, in [DATASETS] order. */
@@ -105,6 +130,12 @@ object VpsLocalMapDownloader {
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE),
             )
         }
+    }
+
+    /** Stops the downloads [ids] and deletes their files: one left half written would count as available. */
+    fun cancelDownloads(context: Context, ids: List<Long>) {
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        dm.remove(*ids.toLongArray())
     }
 
     /**

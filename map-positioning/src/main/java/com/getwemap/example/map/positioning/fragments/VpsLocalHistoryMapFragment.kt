@@ -9,6 +9,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.map.SessionViewModel
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.map.positioning.Config
 import com.getwemap.example.map.positioning.VpsLocalSessionHistory
 import com.getwemap.example.map.positioning.databinding.FragmentVpsLocalHistoryMapBinding
@@ -83,7 +84,7 @@ class VpsLocalHistoryMapFragment : Fragment() {
         mapSession = sessionViewModel.session!!
         Config.configureMapView(mapView, mapSession, requireContext())
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
                 Config.applyUserLocationSettings(requireContext(), it.userLocationManager)

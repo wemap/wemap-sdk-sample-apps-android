@@ -24,6 +24,7 @@ import com.getwemap.example.common.map.GlobalOptions
 import com.getwemap.example.common.map.SessionViewModel
 import com.getwemap.example.common.multiline
 import com.getwemap.example.common.onDismissed
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.common.setSurfaceVisible
 import com.getwemap.example.map.positioning.AppConstants
 import com.getwemap.example.map.positioning.Config
@@ -90,6 +91,7 @@ class MapVpsFragment : Fragment() {
 
     private var scanningTimerJob: Job? = null
     private var errorTimerJob: Job? = null
+    private var itineraryJob: Job? = null
     private val pointedTooLowHint = "Hold the phone straight in front of you"
     private var rescanSuggested = false
     private var isScreenWakeLockEnabled = false
@@ -126,7 +128,7 @@ class MapVpsFragment : Fragment() {
         binding.locateMe.isEnabled = false
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
                 Config.applyUserLocationSettings(requireContext(), it.userLocationManager)
@@ -239,7 +241,7 @@ class MapVpsFragment : Fragment() {
                             "We recommend you to scan again when you see warning icon on camera button"
 
                     lifecycleScope.launch {
-                        runCatching {
+                        runSuspendCatching {
                             AlertFactory.showSimpleAlert(
                                 requireContext(), message, "You decided to scan later",
                                 "Scan now", "Scan later"
@@ -284,7 +286,7 @@ class MapVpsFragment : Fragment() {
         val message = message ?: "In order to be localized we will use your camera"
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 checkLocationSource(message)
             }.onSuccess {
                 startScan()
@@ -489,7 +491,7 @@ class MapVpsFragment : Fragment() {
 
     private fun askToContinue() {
         scanningTimerJob = lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 AlertFactory.showSimpleAlert(
                     requireContext(), "We cannot localize you. Do you want to continue to try?",
                     "You decided to get back to the map", "Continue", "Back to map"
@@ -531,14 +533,17 @@ class MapVpsFragment : Fragment() {
             return
         }
 
+        // The last tap wins: two computations that both end would draw two routes
+        itineraryJob?.cancel()
+
         val origin = userLocationManager.lastCoordinate
         if (origin != null) {
-            calculateAndDrawItinerary(origin, selectedPoi.coordinate)
+            itineraryJob = lifecycleScope.launch { calculateAndDrawItinerary(origin, selectedPoi) }
             return
         }
 
-        lifecycleScope.launch {
-            runCatching {
+        itineraryJob = lifecycleScope.launch {
+            runSuspendCatching {
                 val text = "We need to know your location to compute the best route. We will use your camera to localize you"
                 checkLocationSource(text)
 
@@ -548,7 +553,7 @@ class MapVpsFragment : Fragment() {
                     userLocationManager.coordinates.first()
                 }
             }.onSuccess {
-                calculateAndDrawItinerary(it, selectedPoi.coordinate)
+                calculateAndDrawItinerary(it, selectedPoi)
             }.onFailure {
                 val text = "Failed to start itinerary with error - $it"
                 Snackbar.make(mapView, text, Snackbar.LENGTH_SHORT).multiline().show()
@@ -556,18 +561,18 @@ class MapVpsFragment : Fragment() {
         }
     }
 
-    private fun calculateAndDrawItinerary(origin: Coordinate, destination: Coordinate) {
+    private suspend fun calculateAndDrawItinerary(origin: Coordinate, poi: PointOfInterest) {
         val searchRules = if (AppConstants.USE_WHEELCHAIR) ItinerarySearchRules.WHEELCHAIR else ItinerarySearchRules()
 
-        lifecycleScope.launch {
-            runCatching {
-                itineraryManager.computeItineraries(origin, destination, searchRules = searchRules)
-            }.onSuccess {
+        runSuspendCatching {
+            itineraryManager.computeItineraries(origin, poi.coordinate, searchRules = searchRules)
+        }.onSuccess {
+            // A tap on the map can unselect the POI, or select another one, while its route is computed
+            if (pointOfInterestManager.getSelectedPoi()?.id == poi.id)
                 renderItinerary(it.first())
-            }.onFailure {
-                val text = "Failed to compute itineraries with error - $it"
-                Snackbar.make(mapView, text, Snackbar.LENGTH_SHORT).multiline().show()
-            }
+        }.onFailure {
+            val text = "Failed to compute itineraries with error - $it"
+            Snackbar.make(mapView, text, Snackbar.LENGTH_SHORT).multiline().show()
         }
     }
 
@@ -607,7 +612,7 @@ class MapVpsFragment : Fragment() {
         val itineraryOptions = ItineraryOptions(indoorLine = LineOptions(color = Color.GREEN))
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 navigationManager.startNavigation(currentItinerary!!, navigationOptions, itineraryOptions = itineraryOptions)
             }.onSuccess {
                 renderNavigation()

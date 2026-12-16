@@ -12,13 +12,15 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.getwemap.example.common.PermissionHelper
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.positioning.ar.databinding.FragmentVpsLsBinding
+import com.getwemap.sdk.core.location.deinit
 import com.getwemap.sdk.core.navigation.manager.NavigationEvent
 import com.getwemap.sdk.geoar.GeoARView
 import com.getwemap.sdk.geoar.managers.ARPointOfInterestManager
 import com.getwemap.sdk.positioning.wemapvpsarcore.VpsARCoreLocationSource
-import com.getwemap.sdk.positioning.wemapvpsarcore.VpsARCoreLocationSource.ScanStatus
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class VpsLSFragment : ARFragment() {
@@ -34,11 +36,13 @@ class VpsLSFragment : ARFragment() {
     private val startNavigationButton get() = binding.startNavigation
     private val stopNavigationButton get() = binding.stopNavigation
 
-    private val vpsLocationSource: VpsARCoreLocationSource
-        get() = locationManager.locationSource as VpsARCoreLocationSource
+    /** `null` until the permissions are granted. */
+    private var vpsLocationSource: VpsARCoreLocationSource? = null
 
     private val pointOfInterestManager: ARPointOfInterestManager
         get() = geoARView.pointOfInterestManager
+
+    private var navigationStart: Job? = null
 
     private lateinit var permissionHelper: PermissionHelper
 
@@ -56,8 +60,8 @@ class VpsLSFragment : ARFragment() {
         startNavigationButton.setOnClickListener { startNavigation() }
         stopNavigationButton.setOnClickListener { stopNavigation() }
 
-        startScanningButton.setOnClickListener { vpsLocationSource.startScan() }
-        stopScanningButton.setOnClickListener { vpsLocationSource.stopScan() }
+        startScanningButton.setOnClickListener { vpsLocationSource?.startScan() }
+        stopScanningButton.setOnClickListener { vpsLocationSource?.stopScan() }
     }
 
     override fun onARViewLoaded(arView: GeoARView) {
@@ -69,63 +73,71 @@ class VpsLSFragment : ARFragment() {
 
     @SuppressLint("MissingPermission")
     private fun setupLocationSource() {
-        locationManager.locationSource = VpsARCoreLocationSource(requireContext(), session)
-        observeVps()
-        startScanningButton.isEnabled = true
+        val source = VpsARCoreLocationSource(requireContext(), session)
+        vpsLocationSource = source
+        locationManager.locationSource = source
+        observeVps(source)
     }
 
     private fun startNavigation() {
         val selectedPoi = pointOfInterestManager.getSelectedPoi()
-            ?: return println("Failed to start navigation because selected POI is nil")
+            ?: return
 
-        startNavigationButton.isEnabled = false
-
-        lifecycleScope.launch {
-            try {
+        navigationStart = lifecycleScope.launch {
+            runSuspendCatching {
                 navigationManager.startNavigation(destination = selectedPoi.coordinate)
-            } catch(e: Exception) {
-                println("failed to start navigation with error - $e")
-            } finally {
-                stopNavigationButton.isEnabled = true
+            }.onFailure {
+                val text = "Failed to start navigation with error - $it"
+                Snackbar.make(geoARView, text, Snackbar.LENGTH_LONG).multiline().show()
             }
+            // Not reached once cancelled: the view is gone then
+            navigationStart = null
+            updateNavigationButtons()
         }
+        updateNavigationButtons()
+    }
+
+    /** Start needs a selected POI, a VPS position, and no navigation that runs or is being started. */
+    private fun updateNavigationButtons() {
+        val source = vpsLocationSource
+        val isPositioned = source != null && !source.state.isLost && !source.scanStatus.isStarted
+        val hasActiveNavigation = navigationManager.hasActiveNavigation
+        startNavigationButton.isEnabled = isPositioned && pointOfInterestManager.getSelectedPoi() != null &&
+                !hasActiveNavigation && navigationStart?.isActive != true
+        stopNavigationButton.isEnabled = hasActiveNavigation
     }
 
     private fun stopNavigation() {
         navigationManager.stopNavigation()
             .onSuccess {
-                startNavigationButton.isEnabled = true
-                stopNavigationButton.isEnabled = false
+                updateNavigationButtons()
             }.onFailure {
                 println("failed to stop navigation with error - $it")
             }
     }
 
-    private fun observeVps() {
+    /** Start needs a position that is not accurate, and no scan running. */
+    private fun updateScanningButtons(source: VpsARCoreLocationSource) {
+        val isScanning = source.scanStatus.isStarted
+        startScanningButton.isEnabled = !isScanning && !source.state.isAccurate
+        stopScanningButton.isEnabled = isScanning
+    }
+
+    private fun observeVps(source: VpsARCoreLocationSource) {
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    vpsLocationSource.scanStatuses.collect { status ->
+                    source.scanStatuses.collect { status ->
                         println("scan status - $status")
-                        when (status) {
-                            ScanStatus.Started -> {
-                                startScanningButton.isEnabled = false
-                                stopScanningButton.isEnabled = true
-                                startNavigationButton.isEnabled = false
-                            }
-                            ScanStatus.Stopped -> {
-                                startScanningButton.isEnabled = !vpsLocationSource.state.isAccurate
-                                stopScanningButton.isEnabled = false
-                            }
-                            else -> Unit // statuses a later SDK release may add
-                        }
+                        updateScanningButtons(source)
+                        updateNavigationButtons()
                     }
                 }
                 launch {
-                    vpsLocationSource.states.collect { state ->
+                    source.states.collect { state ->
                         println("state - $state")
-                        startScanningButton.isEnabled = !state.isAccurate
-                        startNavigationButton.isEnabled = !state.isLost
+                        updateScanningButtons(source)
+                        updateNavigationButtons()
                     }
                 }
             }
@@ -135,12 +147,7 @@ class VpsLSFragment : ARFragment() {
     private fun observePointOfInterestManager() {
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                pointOfInterestManager.selectionUpdates.collect { update ->
-                    if (update.unselected.isNotEmpty())
-                        startNavigationButton.isEnabled = false
-                    if (update.selected.isNotEmpty())
-                        startNavigationButton.isEnabled = true
-                }
+                pointOfInterestManager.selectionUpdates.collect { updateNavigationButtons() }
             }
         }
     }
@@ -149,10 +156,8 @@ class VpsLSFragment : ARFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 navigationManager.navigationEvents.collect { event ->
-                    if (event is NavigationEvent.Stopped) {
-                        startNavigationButton.isEnabled = pointOfInterestManager.getSelectedPoi() != null
-                        stopNavigationButton.isEnabled = false
-                    }
+                    if (event is NavigationEvent.Stopped)
+                        updateNavigationButtons()
                 }
             }
         }
@@ -169,16 +174,11 @@ class VpsLSFragment : ARFragment() {
     }
 
     // region Lifecycle
-    override fun onResume() {
-        super.onResume()
-        if (geoARView.loadPhase.isReady) {
-            startScanningButton.isEnabled = !vpsLocationSource.state.isAccurate
-            stopScanningButton.isEnabled = false
-        }
-    }
-
     override fun onDestroyView() {
         super.onDestroyView()
+        // The session outlives this view, and would keep the source
+        vpsLocationSource?.deinit()
+        vpsLocationSource = null
         _binding = null
     }
     // endregion Lifecycle

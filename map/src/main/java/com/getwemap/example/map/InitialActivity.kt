@@ -3,6 +3,7 @@ package com.getwemap.example.map
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.graphics.drawable.DrawerArrowDrawable
 import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -17,6 +18,7 @@ import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
 import com.getwemap.example.common.R as CommonR
+import com.getwemap.example.common.map.SessionViewModel
 import com.getwemap.example.map.databinding.ActivityInitialBinding
 import com.google.android.material.appbar.AppBarLayout
 
@@ -26,6 +28,8 @@ class InitialActivity : AppCompatActivity() {
     private lateinit var binding: ActivityInitialBinding
     private lateinit var navController: NavController
 
+    private val sessionViewModel: SessionViewModel by viewModels()
+
     // The elevation the app bar was inflated with, restored when it goes back to painting.
     private var appBarElevation: Float = 0f
 
@@ -34,7 +38,13 @@ class InitialActivity : AppCompatActivity() {
     private var isFullBleedMap: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // An activity the system destroyed and brings back gets its screens again but not its ViewModel, so a map
+        // screen would come back to no session. Without the saved state it starts over on the initial screen. A
+        // rotation keeps the state, on the initial screen too, which has no session yet. Decided here: inflating
+        // the layout already builds the restored screen's view.
+        super.onCreate(
+            savedInstanceState.takeIf { sessionViewModel.session != null || lastNonConfigurationInstance != null }
+        )
 
         // So a destination that hides the app bar lets the map reach the status bar, the way the iOS samples
         // show it. Always on rather than per destination: toggling `setDecorFitsSystemWindows` on navigation
@@ -134,6 +144,7 @@ class InitialActivity : AppCompatActivity() {
         // The bar's own contents were white for its blue, and the map is a light style.
         val contentColor = if (isTransparent) getColor(R.color.transparent_bar_content) else Color.WHITE
         binding.toolbar.setTitleTextColor(contentColor)
+        binding.toolbar.overflowIcon?.mutate()?.setTint(contentColor)
 
         // Posted, because `setupActionBarWithNavController`'s own destination listener is what puts the
         // navigation icon there and it has not necessarily run yet. `DrawerArrowDrawable` — which is what

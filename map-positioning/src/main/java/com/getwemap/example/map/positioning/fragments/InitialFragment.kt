@@ -18,11 +18,12 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.getwemap.example.common.Constants
+import com.getwemap.example.common.map.PackdataStore
 import com.getwemap.example.common.map.SessionViewModel
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.map.positioning.Config
 import com.getwemap.example.map.positioning.LocationSourceType
-import com.getwemap.example.map.positioning.PackdataStore
 import com.getwemap.example.map.positioning.R
 import com.getwemap.example.map.positioning.VpsLocalMapDownloader
 import com.getwemap.example.map.positioning.databinding.FragmentInitialBinding
@@ -61,9 +62,6 @@ class InitialFragment : Fragment(), MenuProvider {
     /** Map id currently typed in [mapIdTextView], or `null` when it is empty / not a number. */
     private val enteredMapId: Int? get() = mapIdTextView.text.toString().toIntOrNull()
 
-    /** Guards the two-way sync between [datasetSpinner] and [mapIdTextView] against feedback loops. */
-    private var isSyncingVpsLocalMapId = false
-
     private var packdataJob: Job? = null
 
     /** Set by an update check, so the next tap downloads the newer packdata instead of re-checking. */
@@ -86,11 +84,10 @@ class InitialFragment : Fragment(), MenuProvider {
                 spinner.adapter = adapter
             }
 
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                updateVpsLocalUi()
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        spinner.onItemSelectedListener = UserSelectionListener { isUserSelection ->
+            if (isUserSelection)
+                prefillVpsLocalMapId()
+            updateVpsLocalUi()
         }
 
         setupVpsLocalDatasetSpinner()
@@ -149,33 +146,48 @@ class InitialFragment : Fragment(), MenuProvider {
         updatePackdataUi()
     }
 
+    override fun onViewStateRestored(savedInstanceState: Bundle?) {
+        super.onViewStateRestored(savedInstanceState)
+
+        // Here, not in onViewCreated: the online switch gets its saved state back in between
+        updatePackdataUi()
+        awaitPackdataSave()
+    }
+
     /** The row the spinner is on. Its position is an index into [LocationSourceType.entries] by construction. */
     private val selectedSource get() = LocationSourceType.entries[spinner.selectedItemPosition]
 
     private fun checkAvailability() {
         val source = selectedSource
+        val askedFrom = binding
         when {
             // Both VPS rows end up on VPS, so both require ARCore.
             source.usesVps ->
                 VpsARCoreLocationSource.checkAvailabilityAsync(requireContext()) { availability ->
+                    // The answer can come after this screen's view is gone, when its tap no longer counts even if the
+                    // screen is back with a new one
+                    if (_binding !== askedFrom)
+                        return@checkAvailabilityAsync
+
                     when (availability) {
-                        SUPPORTED_INSTALLED -> loadMap()
-                        SUPPORTED_NOT_INSTALLED -> installARCore()
+                        SUPPORTED_INSTALLED -> loadMap(source)
+                        SUPPORTED_NOT_INSTALLED -> installARCore(source)
                         else -> showUnavailableAlert()
                     }
                 }
             source == LocationSourceType.VPS_LOCAL -> {
                 val mapId = enteredMapId
-                if (mapId != null && VpsLocalMapDownloader.isAvailable(requireContext(), mapId))
-                    loadMap()
+                // Without a map id there is no database to check: loadMap() asks for one
+                if (mapId == null || VpsLocalMapDownloader.isAvailable(requireContext(), mapId))
+                    loadMap(source)
                 else
                     showUnavailableAlert("Offline VPS map database of map $mapId is not downloaded yet")
             }
             source == LocationSourceType.GPS ->
-                if (GpsLocationSource.isAvailable(requireContext())) loadMap() else showUnavailableAlert()
+                if (GpsLocationSource.isAvailable(requireContext())) loadMap(source) else showUnavailableAlert()
             source == LocationSourceType.FUSED_GMS ->
-                if (GmsFusedLocationSource.isAvailable(requireContext())) loadMap() else showUnavailableAlert()
-            else -> loadMap() // Simulator, System Default
+                if (GmsFusedLocationSource.isAvailable(requireContext())) loadMap(source) else showUnavailableAlert()
+            else -> loadMap(source) // Simulator, System Default
         }
     }
 
@@ -194,17 +206,21 @@ class InitialFragment : Fragment(), MenuProvider {
                 datasetSpinner.adapter = adapter
             }
 
-        datasetSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (isSyncingVpsLocalMapId)
-                    return
-
-                val dataset = VpsLocalMapDownloader.DATASETS.getOrNull(position) ?: return
-                mapIdTextView.setText("${dataset.mapId}")
+        datasetSpinner.onItemSelectedListener = UserSelectionListener { isUserSelection ->
+            if (!isUserSelection) {
+                // The restored row arrives late, once this section is shown: the map id in the field wins over it
+                selectDatasetOf(enteredMapId)
+                return@UserSelectionListener
             }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
+
+            val mapId = selectedDataset?.mapId
+            // Equal when the row comes from selectDatasetOf()
+            if (mapId != null && mapId != enteredMapId)
+                mapIdTextView.setText("$mapId")
         }
     }
+
+    private val selectedDataset get() = VpsLocalMapDownloader.DATASETS.getOrNull(datasetSpinner.selectedItemPosition)
 
     /** Moves the dataset spinner onto [mapId], when a dataset is registered for it. */
     private fun selectDatasetOf(mapId: Int?) {
@@ -212,9 +228,16 @@ class InitialFragment : Fragment(), MenuProvider {
         if (index < 0 || index == datasetSpinner.selectedItemPosition)
             return
 
-        isSyncingVpsLocalMapId = true
         datasetSpinner.setSelection(index)
-        isSyncingVpsLocalMapId = false
+    }
+
+    /** Enters the map id of the selected dataset, unless the one in the field has a dataset already. */
+    private fun prefillVpsLocalMapId() {
+        if (selectedSource != LocationSourceType.VPS_LOCAL)
+            return
+
+        if (enteredMapId?.let { VpsLocalMapDownloader.datasetFor(it) } == null)
+            selectedDataset?.let { mapIdTextView.setText("${it.mapId}") }
     }
 
     private fun updateVpsLocalUi() {
@@ -222,13 +245,6 @@ class InitialFragment : Fragment(), MenuProvider {
         binding.vpsLocalLayout.isVisible = isVpsLocal
         if (!isVpsLocal)
             return
-
-        // Prefill the map id of the selected dataset, unless the typed one already matches a dataset.
-        if (VpsLocalMapDownloader.datasetFor(enteredMapId ?: -1) == null) {
-            val selected = VpsLocalMapDownloader.DATASETS.getOrNull(datasetSpinner.selectedItemPosition)
-            if (selected != null)
-                mapIdTextView.setText("${selected.mapId}")
-        }
 
         selectDatasetOf(enteredMapId)
         updateVpsLocalStatus()
@@ -244,6 +260,13 @@ class InitialFragment : Fragment(), MenuProvider {
 
         val mapId = enteredMapId
         val dataset = mapId?.let { VpsLocalMapDownloader.datasetFor(it) }
+        val running = dataset?.let { VpsLocalMapDownloader.runningDownloads(requireContext(), it.mapId) }.orEmpty()
+        if (running.isNotEmpty()) {
+            // Started by this screen's previous view, or before the app was restarted
+            followVpsLocalDownloads(running)
+            return
+        }
+
         val downloadButton = binding.vpsLocalDownloadButton
 
         when {
@@ -291,6 +314,11 @@ class InitialFragment : Fragment(), MenuProvider {
             return
         }
 
+        followVpsLocalDownloads(ids)
+    }
+
+    /** Shows the progress of the downloads [ids] until all of them have ended. */
+    private fun followVpsLocalDownloads(ids: List<Long>) {
         binding.vpsLocalDownloadButton.isEnabled = false
 
         downloadJob = lifecycleScope.launch {
@@ -300,7 +328,16 @@ class InitialFragment : Fragment(), MenuProvider {
                 val total = progress.sumOf { it.total }.coerceAtLeast(1)
 
                 when {
-                    progress.any { it.failed } -> {
+                    // A download cancelled from its notification is no longer listed
+                    progress.size < ids.size -> {
+                        VpsLocalMapDownloader.cancelDownloads(requireContext(), ids)
+                        Snackbar.make(binding.root, "Download cancelled", Snackbar.LENGTH_LONG).show()
+                        downloadJob = null
+                        updateVpsLocalStatus()
+                        break
+                    }
+                    // Only once the others have ended: a retry must not start while they are being written
+                    progress.any { it.failed } && progress.all { it.done || it.failed } -> {
                         binding.vpsLocalStatus.text = "Download failed"
                         binding.vpsLocalDownloadButton.isEnabled = true
                         break
@@ -309,7 +346,7 @@ class InitialFragment : Fragment(), MenuProvider {
                         binding.vpsLocalDownloadButton.isEnabled = true
                         // Clear the job first — updateVpsLocalStatus skips while a download runs.
                         downloadJob = null
-                        updateVpsLocalUi()
+                        updateVpsLocalStatus()
                         break
                     }
                     else -> {
@@ -333,7 +370,8 @@ class InitialFragment : Fragment(), MenuProvider {
         val isOffline = !onlineSwitch.isChecked
         onlineSwitch.text = if (isOffline) "Offline" else "Online"
         binding.packdataLayout.isVisible = isOffline
-        binding.buttonLoadMap.isEnabled = !isOffline || enteredMapId?.let { storedPackdata(it) } != null
+        binding.buttonLoadMap.isEnabled = requestJob?.isActive != true &&
+                (!isOffline || enteredMapId?.let { storedPackdata(it) } != null)
 
         if (isOffline) {
             updatePackdataStatus()
@@ -359,6 +397,19 @@ class InitialFragment : Fragment(), MenuProvider {
             if (stored == null || isPackdataUpdateAvailable) "Download" else "Check for updates"
     }
 
+    /** Waits for a save left running by this screen's previous view: until it ends, what is stored is out of date. */
+    private fun awaitPackdataSave() {
+        binding.packdataButton.isEnabled = false
+        binding.packdataStatus.text = "Saving an offline map…"
+
+        // With no save under way this ends before launch() returns, so the status above is never drawn
+        packdataJob = viewLifecycleOwner.lifecycleScope.launch {
+            PackdataStore.awaitSave()
+            packdataJob = null
+            updatePackdataUi()
+        }
+    }
+
     private fun downloadPackdata(mapId: Int) {
         if (packdataJob?.isActive == true)
             return
@@ -367,16 +418,16 @@ class InitialFragment : Fragment(), MenuProvider {
         binding.packdataStatus.text = "Downloading offline map of map $mapId…"
 
         packdataJob = lifecycleScope.launch {
-            try {
+            runSuspendCatching {
                 PackdataStore.download(requireContext(), mapId)
                 isPackdataUpdateAvailable = false
-            } catch (e: Exception) {
-                val text = "Failed to download offline map with error - ${e.message}"
+            }.onFailure {
+                val text = "Failed to download offline map with error - ${it.message}"
                 Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
-            } finally {
-                packdataJob = null
-                updatePackdataUi()
             }
+            // Not reached once cancelled: the view is gone then, and the job may already be a newer one
+            packdataJob = null
+            updatePackdataUi()
         }
     }
 
@@ -385,22 +436,31 @@ class InitialFragment : Fragment(), MenuProvider {
             return
 
         binding.packdataButton.isEnabled = false
+        // The answer is about this map only
+        setMapChoiceEnabled(false)
 
         packdataJob = lifecycleScope.launch {
-            try {
+            runSuspendCatching {
                 isPackdataUpdateAvailable = PackdataStore.isUpdateAvailable(requireContext(), mapId)
                 if (!isPackdataUpdateAvailable) {
                     val text = "No new offline map available yet"
                     Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
                 }
-            } catch (e: Exception) {
-                val text = "Failed to check for offline map updates with error - ${e.message}"
+            }.onFailure {
+                val text = "Failed to check for offline map updates with error - ${it.message}"
                 Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
-            } finally {
-                packdataJob = null
-                updatePackdataUi()
             }
+            setMapChoiceEnabled(true)
+            packdataJob = null
+            updatePackdataUi()
         }
+    }
+
+    private fun setMapChoiceEnabled(isEnabled: Boolean) {
+        mapIdTextView.isEnabled = isEnabled
+        // Picking a dataset writes its map id into the field
+        datasetSpinner.isEnabled = isEnabled
+        spinner.isEnabled = isEnabled
     }
 
     private fun storedPackdata(mapId: Int) = PackdataStore.stored(requireContext(), mapId)
@@ -410,10 +470,10 @@ class InitialFragment : Fragment(), MenuProvider {
     // Google Play Services for AR if necessary.
     private var userRequestedInstall = true
 
-    private fun installARCore() {
+    private fun installARCore(source: LocationSourceType) {
         try {
             when (ArCoreApk.getInstance().requestInstall(activity, userRequestedInstall)) {
-                INSTALLED -> loadMap()
+                INSTALLED -> loadMap(source)
                 INSTALL_REQUESTED -> userRequestedInstall = false
             }
         } catch (_: UnavailableUserDeclinedInstallationException) {
@@ -432,10 +492,13 @@ class InitialFragment : Fragment(), MenuProvider {
             .show()
     }
 
-    private fun loadMap() {
-        val text = mapIdTextView.text.toString()
-        val id = text.toIntOrNull()
-            ?: return println("Failed to get int ID from - '$text'")
+    /** @param source The source checked at the tap: the spinner can be on another one once the map is ready. */
+    private fun loadMap(source: LocationSourceType) {
+        val id = enteredMapId
+        if (id == null) {
+            Snackbar.make(binding.root, "Enter a valid map id", Snackbar.LENGTH_LONG).multiline().show()
+            return
+        }
 
         if (requestJob?.isActive == true)
             return
@@ -443,26 +506,25 @@ class InitialFragment : Fragment(), MenuProvider {
         binding.buttonLoadMap.isEnabled = false
 
         requestJob = lifecycleScope.launch {
-            try {
+            runSuspendCatching {
+                val config = Config.makeSessionConfig(requireContext())
                 val session = if (onlineSwitch.isChecked)
-                    MapSession.create(requireContext(), id, Constants.TOKEN, Config.makeSessionConfig(requireContext()))
+                    MapSession.create(requireContext(), id, Constants.TOKEN, config)
                 else
-                    PackdataStore.createSession(requireContext(), id)
+                    PackdataStore.createSession(requireContext(), id, config)
                 sessionViewModel.replace(session)
-                showMap(session)
-            } catch (e: Exception) {
-                val str = "Failed to receive map data with error - ${e.message}"
+                showMap(session, source)
+            }.onFailure {
+                val str = "Failed to receive map data with error - ${it.message}"
                 Snackbar.make(binding.root, str, Snackbar.LENGTH_LONG).multiline().show()
-            } finally {
-                binding.buttonLoadMap.isEnabled = true
             }
+            requestJob = null
+            updatePackdataUi()
         }
     }
 
-    private fun showMap(session: MapSession) {
+    private fun showMap(session: MapSession, source: LocationSourceType) {
         Config.applyAppOptions(requireContext())
-
-        val source = selectedSource
 
         if (source.usesVps && !session.isVpsEnabled) {
             val text = "This map(${session.mapId}) is not compatible with VPS Location Source"
@@ -509,5 +571,25 @@ class InitialFragment : Fragment(), MenuProvider {
             }
             else -> false
         }
+    }
+
+    /**
+     * Tells a row picked by the user from the one a spinner reports once it is laid out, which is its initial row or
+     * the one restored with the view: that one must not change what else was restored. It can be reported twice, so a
+     * pick is a row other than the last reported.
+     */
+    private class UserSelectionListener(
+        private val onSelected: (isUserSelection: Boolean) -> Unit
+    ) : AdapterView.OnItemSelectedListener {
+
+        private var lastPosition: Int? = null
+
+        override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+            val isUserSelection = lastPosition != null && lastPosition != position
+            lastPosition = position
+            onSelected(isUserSelection)
+        }
+
+        override fun onNothingSelected(parent: AdapterView<*>?) {}
     }
 }

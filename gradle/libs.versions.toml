@@ -1,11 +1,11 @@
 [versions]
-wemap = "1.0.0"
+wemap = "1.1.0"
 # The offline VPS module publishes with the base SDKs but under a version of its own: its whole public
 # API is `@AlphaVpsLocalApi` and does not follow semantic versioning, so it keeps an `-alpha.N` suffix.
-wemapVpsLocal = "1.0.0-alpha.6"
+wemapVpsLocal = "1.0.0-alpha.7"
 # The map widgets are on a `0.x` version line of their own: any release may change their API. Each release is
 # built against one Wemap SDKs release, which `wemap` above stays on.
-wemapWidgets = "0.3.0"
+wemapWidgets = "0.4.0"
 
 # plugins
 androidGradlePlugin = "9.1.1"

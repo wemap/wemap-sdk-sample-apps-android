@@ -1,10 +1,7 @@
 package com.getwemap.example.map.fragments
 
 import android.app.AlertDialog
-import android.content.Context
-import android.content.SharedPreferences
 import android.os.Bundle
-import android.os.Environment.DIRECTORY_DOCUMENTS
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
@@ -18,32 +15,31 @@ import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
-import androidx.core.content.edit
 import androidx.core.view.MenuProvider
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.getwemap.example.common.Constants
+import com.getwemap.example.common.map.PackdataStore
 import com.getwemap.example.common.map.SessionViewModel
+import com.getwemap.example.common.map.StoredPackdata
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.map.Config
 import com.getwemap.example.map.LocationSourceType
 import com.getwemap.example.map.R
 import com.getwemap.example.map.databinding.FragmentInitialBinding
+import com.getwemap.sdk.core.OperationProgress
 import com.getwemap.sdk.core.configs.Environment
 import com.getwemap.sdk.core.location.simulation.SimulatorLocationSource
 import com.getwemap.sdk.map.MapSession
-import com.getwemap.sdk.map.offline.Packdata
-import com.getwemap.sdk.map.offline.PackdataService
 import com.getwemap.sdk.positioning.fusedgms.GmsFusedLocationSource
 import com.google.android.material.snackbar.Snackbar
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.io.File
 
 class InitialFragment : Fragment(), MenuProvider {
 
@@ -64,13 +60,23 @@ class InitialFragment : Fragment(), MenuProvider {
     private val envSwitch: SwitchCompat get() = binding.envSwitch
     // endregion Common UI
 
+    private val environment: Environment get() = if (envSwitch.isChecked) Environment.Prod else Environment.Dev
+
     private val sessionViewModel: SessionViewModel by activityViewModels()
 
-    private var packdataService: PackdataService? = null
-    private val userPreferences: SharedPreferences by lazy {
-        requireContext().getSharedPreferences("wemap_prefs", Context.MODE_PRIVATE)
-    }
-    private var packdata: StoredPackdata? = null
+    // Both run in the view's scope, so neither is active any more once the view is gone
+    private var loadJob: Job? = null
+    private var packdataJob: Job? = null
+
+    /** Map id currently typed in [mapIdTextView], or `null` when it is empty / not a number. */
+    private val enteredMapId: Int? get() = mapIdTextView.text.toString().toIntOrNull()
+
+    /** The offline map stored for the map id in the field, on the selected backend. */
+    private val packdata: StoredPackdata?
+        get() = enteredMapId?.let { PackdataStore.stored(requireContext(), it, environment) }
+
+    /** Set by an update check, so the next tap downloads the newer packdata instead of re-checking. */
+    private var isPackdataUpdateAvailable = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentInitialBinding.inflate(inflater, container, false)
@@ -80,8 +86,6 @@ class InitialFragment : Fragment(), MenuProvider {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         requireActivity().addMenuProvider(this, viewLifecycleOwner)
-
-        updateSwitchText()
 
         mapIdTextView.setText("${Constants.MAP_ID}")
 
@@ -95,18 +99,9 @@ class InitialFragment : Fragment(), MenuProvider {
             showMap()
         }
 
-        onlineSwitch.setOnClickListener {
-            updateSwitchText()
-        }
-
-        envSwitch.setOnClickListener {
-            envSwitch.text = if (envSwitch.isChecked) "Prod" else "Dev"
-            mapIdTextView.setText("${Constants.MAP_ID}")
-        }
-
         checkAndDownloadButton.setOnClickListener {
-            if (checkAndDownloadButton.isSelected) {
-                downloadNewPackdata()
+            if (packdata == null || isPackdataUpdateAvailable) {
+                downloadPackdata()
             } else {
                 checkForUpdates()
             }
@@ -125,16 +120,28 @@ class InitialFragment : Fragment(), MenuProvider {
 //            }
 //        }
 
-        lifecycleScope.launch {
-            packdata = loadPackdataIfAvailable()
-            if (packdata != null) {
-                packdataLabel.text = "Offline packdata (v${packdata!!.version})"
-                loadMapButton.isEnabled = true
-            } else {
-                checkAndDownloadButton.text = "Download"
-                checkAndDownloadButton.isSelected = true
-            }
+        isPackdataUpdateAvailable = false
+    }
+
+    override fun onViewStateRestored(savedInstanceState: Bundle?) {
+        super.onViewStateRestored(savedInstanceState)
+        updateOnlineUi()
+        updateEnvironmentText()
+
+        // Here, not in onViewCreated: the switches get their saved state back in between, and a listener set before
+        // that would take it for a tap and replace the restored map id
+        onlineSwitch.setOnCheckedChangeListener { _, _ -> updateOnlineUi() }
+        envSwitch.setOnCheckedChangeListener { _, isProd ->
+            updateEnvironmentText()
+            // Each environment has maps of its own, and MAP_ID is on Prod only
+            mapIdTextView.setText(if (isProd) "${Constants.MAP_ID}" else "")
         }
+        mapIdTextView.doAfterTextChanged {
+            isPackdataUpdateAvailable = false
+            updatePackdataUi()
+        }
+
+        awaitPackdataSave()
     }
 
     override fun onDestroyView() {
@@ -157,19 +164,25 @@ class InitialFragment : Fragment(), MenuProvider {
     }
 
     // region Private
-    private fun updateSwitchText() {
+    private fun updateOnlineUi() {
         onlineSwitch.text = if (onlineSwitch.isChecked) "Online" else "Offline"
         packdataLayout.isVisible = !onlineSwitch.isChecked
-        loadMapButton.isEnabled = onlineSwitch.isChecked || packdata != null
+        loadMapButton.isEnabled = loadJob?.isActive != true && (onlineSwitch.isChecked || packdata != null)
+    }
+
+    private fun updateEnvironmentText() {
+        envSwitch.text = if (envSwitch.isChecked) "Prod" else "Dev"
     }
 
     private fun showMap() {
         val message = "Desired location source is unavailable on this device"
-        when (spinner.selectedItemPosition) {
-            0, 3 -> if (SimulatorLocationSource.isAvailable) loadMap() else showAlert(message)
-            1 -> loadMap()
-            2 -> if (GmsFusedLocationSource.isAvailable(requireContext())) loadMap() else showAlert(message)
-            else -> throw IllegalArgumentException("Unknown Location Source")
+        val source = LocationSourceType.entries[spinner.selectedItemPosition]
+        when (source) {
+            LocationSourceType.SIMULATOR ->
+                if (SimulatorLocationSource.isAvailable) loadMap(source) else showAlert(message)
+            LocationSourceType.SYSTEM_DEFAULT -> loadMap(source)
+            LocationSourceType.FUSED_GMS ->
+                if (GmsFusedLocationSource.isAvailable(requireContext())) loadMap(source) else showAlert(message)
         }
     }
 
@@ -181,47 +194,45 @@ class InitialFragment : Fragment(), MenuProvider {
     }
 
     private fun getMapId(): Int? {
-        val text = mapIdTextView.text.toString()
-        return text.toIntOrNull() ?: run {
-            val text = "Failed to get int ID from - $text"
-            Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
+        return enteredMapId ?: run {
+            Snackbar.make(binding.root, "Enter a valid map id", Snackbar.LENGTH_LONG).multiline().show()
             null
         }
     }
 
-    private fun loadMap() {
-        loadMapButton.isEnabled = false
-
-        lifecycleScope.launch {
-            try {
-                val session = (if (onlineSwitch.isChecked) createRemoteSession() else createLocalSession())
-                    ?: throw IllegalArgumentException()
-
-                showMap(session)
-            } catch(e: Exception) {
-                val text = "Failed to load map with error - $e"
-                Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
-            } finally {
-                loadMapButton.isEnabled = true
-            }
-        }
-    }
-
-    private suspend fun createRemoteSession(): MapSession? {
+    /** @param source The source checked at the tap: the spinner can be on another one once the map is ready. */
+    private fun loadMap(source: LocationSourceType) {
         val id = getMapId()
-            ?: return null
+            ?: return
 
-        return MapSession.create(requireContext(), id, Constants.TOKEN, Config.makeSessionConfig(requireContext()))
+        // The view's scope: what follows draws on the view, or navigates away from it
+        loadJob = viewLifecycleOwner.lifecycleScope.launch {
+            runSuspendCatching {
+                val config = Config.makeSessionConfig(requireContext(), environment)
+                val session = if (onlineSwitch.isChecked)
+                    MapSession.create(requireContext(), id, Constants.TOKEN, config)
+                else
+                    PackdataStore.createSession(requireContext(), id, config)
+                showMap(session, source)
+            }.onFailure {
+                val text = "Failed to load map with error - $it"
+                Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
+            }
+            // Not reached once cancelled: the view is gone then, and the job may already be a newer one
+            loadJob = null
+            updateOnlineUi()
+        }
+        updateOnlineUi()
     }
 
-    private fun showMap(session: MapSession) {
+    private fun showMap(session: MapSession, source: LocationSourceType) {
 
         // A session is not serializable, so hand it to the view fragments via the activity-scoped ViewModel.
         // replace(), not a bare assignment: coming back here and loading again would otherwise drop the previous
         // session without deiniting it.
         sessionViewModel.replace(session)
 
-        val bundle = LocationSourceType.entries[spinner.selectedItemPosition].putInto(Bundle())
+        val bundle = source.putInto(Bundle())
 
         Config.applyAppOptions(requireContext())
         findNavController().navigate(R.id.action_InitialFragment_to_SamplesListFragment, bundle)
@@ -229,37 +240,26 @@ class InitialFragment : Fragment(), MenuProvider {
     // endregion Private
 
     // region Packdata
-    private suspend fun createLocalSession(): MapSession? {
-        val packdataItem = packdata
-            ?: return null
+    /** Waits for a save left running by this screen's previous view: until it ends, what is stored is out of date. */
+    private fun awaitPackdataSave() {
+        checkAndDownloadButton.isEnabled = false
+        checkAndDownloadButton.text = "Saving…"
 
-        val documentsDir = requireContext().getExternalFilesDir(DIRECTORY_DOCUMENTS)
-        val packdataFile = File(documentsDir, packdataItem.fileName)
-
-        return MapSession.create(requireContext(), packdataFile, Config.makeSessionConfig(requireContext()))
+        // With no save under way this ends before launch() returns, so "Saving…" is never drawn
+        packdataJob = viewLifecycleOwner.lifecycleScope.launch {
+            PackdataStore.awaitSave()
+            packdataJob = null
+            updatePackdataUi()
+        }
     }
 
-    private fun downloadNewPackdata() {
+    private fun downloadPackdata() {
         val id = getMapId()
             ?: return
 
-        checkAndDownloadButton.isEnabled = false
-
-        lifecycleScope.launch {
-            val service = getPackdataService(id)
-            runCatching {
-                service.downloadPackdata()
-            }.onSuccess { packdataItem ->
-                if (storePackdata(packdataItem)) {
-                    checkAndDownloadButton.isSelected = false
-                    checkAndDownloadButton.text = "Downloaded (v${packdataItem.version})"
-                    loadMapButton.isEnabled = true
-                }
-            }.onFailure { error ->
-                val text = "Failed to download packdata with error: $error"
-                Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
-                checkAndDownloadButton.isEnabled = true
-            }
+        startPackdataWork("Failed to download packdata with error") {
+            PackdataStore.download(requireContext(), id, environment) { showDownloadProgress(it) }
+            isPackdataUpdateAvailable = false
         }
     }
 
@@ -267,103 +267,58 @@ class InitialFragment : Fragment(), MenuProvider {
         val id = getMapId()
             ?: return
 
-        val eTag = getETag()
-            ?: return
+        startPackdataWork("Failed to check for packdata updates with error") {
+            isPackdataUpdateAvailable = PackdataStore.isUpdateAvailable(requireContext(), id, environment)
+            if (!isPackdataUpdateAvailable) {
+                showAlert("No new packdata available yet")
+            }
+        }
+    }
 
+    /** Runs [work] with the map id and the backend locked: what it ends with is about that map only. */
+    private fun startPackdataWork(failureMessage: String, work: suspend () -> Unit) {
         checkAndDownloadButton.isEnabled = false
+        setMapChoiceEnabled(false)
 
-        lifecycleScope.launch {
-            val service = getPackdataService(id)
-            runCatching {
-                service.isNewPackdataAvailable(eTag)
-            }.onSuccess { available ->
-                checkAndDownloadButton.isSelected = available
-                val title = if (available) "Download new packdata" else "Check for updates"
-                checkAndDownloadButton.text = title
-                if (!available) {
-                    showAlert("No new packdata available yet")
-                }
-                checkAndDownloadButton.isEnabled = true
-            }.onFailure { error ->
-                val text = "Failed to check for packdata updates with error: $error"
-                Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
-                checkAndDownloadButton.isEnabled = true
+        // The view's scope: the outcome is drawn on the view, and so is the progress of a download
+        packdataJob = viewLifecycleOwner.lifecycleScope.launch {
+            runSuspendCatching { work() }.onFailure {
+                Snackbar.make(binding.root, "$failureMessage: $it", Snackbar.LENGTH_LONG).multiline().show()
             }
+            // Not reached once cancelled, as in loadMap()
+            packdataJob = null
+            setMapChoiceEnabled(true)
+            updatePackdataUi()
         }
     }
 
-    private suspend fun loadPackdataIfAvailable(): StoredPackdata? {
-        // Off-main: the first prefs access initializes the lazy (dir check) and blocks on the XML load.
-        val data = withContext(Dispatchers.IO) { userPreferences.getString("packdata", null) }
-            ?: return null
+    /** Reflects the offline map of the map id in the field, which is what can be loaded offline. */
+    private fun updatePackdataUi() {
+        updateOnlineUi()
+        // The button shows the progress, or the save, meanwhile
+        if (packdataJob?.isActive == true)
+            return
 
-        return try {
-            StoredPackdata.decode(data)
-        } catch (e: Exception) {
-            val text = "Failed to decode packdata from string with error: $e"
-            Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
-            null
+        val packdata = packdata
+        packdataLabel.text = packdata?.let { "Offline packdata (v${it.version})" } ?: "Offline packdata"
+        checkAndDownloadButton.text = when {
+            packdata == null -> "Download"
+            isPackdataUpdateAvailable -> "Download new packdata"
+            else -> "Check for updates"
         }
+        checkAndDownloadButton.isEnabled = true
     }
 
-    private suspend fun storePackdata(packdata: Packdata): Boolean {
-        val stored = StoredPackdata.from(packdata)
-        return try {
-            // Off-main: resolves the external files dir, copies the packdata file, and writes prefs.
-            withContext(Dispatchers.IO) {
-                val documentsDir = requireContext().getExternalFilesDir(DIRECTORY_DOCUMENTS)
-                val destinationFile = File(documentsDir, packdata.fileName)
-
-                if (destinationFile.exists()) {
-                    destinationFile.delete()
-                }
-                File(packdata.filePath).copyTo(destinationFile)
-
-                userPreferences.edit(commit = true) {
-                    putString("packdata", stored.encode())
-                }
-            }
-            this.packdata = stored
-            true
-        } catch (e: Exception) {
-            val text = "Failed to save downloaded packdata with error: ${e.message}"
-            Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
-            false
-        }
+    private fun showDownloadProgress(progress: OperationProgress) {
+        val fraction = progress.fraction
+        checkAndDownloadButton.text =
+            if (fraction != null) "Downloading ${(fraction * 100).toInt()} %" else "Downloading…"
     }
 
-    private fun getETag(): String? {
-        val eTag = packdata?.eTag ?: run {
-            val text = "Failed to get ETag from user defaults"
-            Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).multiline().show()
-            return null
-        }
-        return eTag
+    private fun setMapChoiceEnabled(isEnabled: Boolean) {
+        mapIdTextView.isEnabled = isEnabled
+        envSwitch.isEnabled = isEnabled
     }
-
-    private suspend fun getPackdataService(mapId: Int): PackdataService {
-        return packdataService ?: MapSession.createPackdataService(requireContext(), mapId, Environment.Prod).also {
-            packdataService = it
-        }
-    }
-
     // endregion Packdata
 
-}
-
-/** What the app keeps of a downloaded [Packdata] between launches: the file itself lives in Documents. */
-private class StoredPackdata(val eTag: String, val version: String, val fileName: String) {
-
-    fun encode(): String =
-        JSONObject().put("eTag", eTag).put("version", version).put("fileName", fileName).toString()
-
-    companion object {
-
-        fun from(packdata: Packdata) = StoredPackdata(packdata.eTag, packdata.version, packdata.fileName)
-
-        fun decode(encoded: String): StoredPackdata {
-            val json = JSONObject(encoded)
-            return StoredPackdata(json.getString("eTag"), json.getString("version"), json.getString("fileName"))
-        }
-    }
 }

@@ -51,7 +51,8 @@ object Config {
             graphProjection = if (prefs.getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false))
                 ProjectionOptions() else ProjectionOptions.Disabled,
             pointsOfInterestLoadingTimeout = prefs
-                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toInt()?.seconds ?: 10.seconds,
+                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toIntOrNull()?.seconds
+                ?: 10.seconds,
             isAnalyticsEnabled = prefs
                 .getBoolean(PreferenceKey.IS_ANALYTICS_ENABLED, SessionConfig().isAnalyticsEnabled)
         )
@@ -70,7 +71,7 @@ object Config {
         userLocationManager.switchesLevelsAutomatically = prefs
             .getBoolean(PreferenceKey.SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true)
         userLocationManager.staleStateTimeout = prefs
-            .getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLong()?.seconds ?: 5.seconds
+            .getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLongOrNull()?.seconds ?: 5.seconds
     }
 
     /**
@@ -90,42 +91,43 @@ object Config {
 
     fun makeVpsConfig(context: Context): VpsConfig {
         val prefs = AppPreferences.get(context)
-        val rawScanInterval = prefs.getString(PreferenceKey.BACKGROUND_SCAN_TIME_INTERVAL)?.toDouble() ?: 30.0
-        val rawForegroundAngle = prefs.getString(PreferenceKey.MIN_INCLINATION_ANGLE)?.toDouble() ?: 65.0
+        val rawScanInterval = prefs.getString(PreferenceKey.BACKGROUND_SCAN_TIME_INTERVAL)?.toDoubleOrNull() ?: 30.0
+        val rawForegroundAngle = prefs.getString(PreferenceKey.MIN_INCLINATION_ANGLE)?.toDoubleOrNull() ?: 65.0
         return VpsConfig(
             VpsLocationSourceConfig(
-                prefs.getString(PreferenceKey.ACCURATE_STATE_ACCURACY)?.toDouble() ?: 1.0,
-                prefs.getString(PreferenceKey.DEGRADED_STATE_ACCURACY)?.toDouble() ?: 5.0,
-                prefs.getString(PreferenceKey.ATTITUDE_ACCURACY)?.toDouble() ?: 35.0
+                prefs.getString(PreferenceKey.ACCURATE_STATE_ACCURACY)?.toDoubleOrNull() ?: 1.0,
+                prefs.getString(PreferenceKey.DEGRADED_STATE_ACCURACY)?.toDoubleOrNull() ?: 5.0,
+                prefs.getString(PreferenceKey.ATTITUDE_ACCURACY)?.toDoubleOrNull() ?: 35.0
             ),
             VpsControllerConfig(
                 if (rawScanInterval == 30.0) null else rawScanInterval.seconds,
                 prefs
-                    .getString(PreferenceKey.BACKGROUND_SCAN_DISTANCE_THRESHOLD)?.toDouble() ?: 15.0,
+                    .getString(PreferenceKey.BACKGROUND_SCAN_DISTANCE_THRESHOLD)?.toDoubleOrNull() ?: 15.0,
                 foregroundScanMinInclinationAngle = if (rawForegroundAngle == 65.0) null else rawForegroundAngle,
                 backgroundScanMinInclinationAngle = prefs
-                    .getString(PreferenceKey.BACKGROUND_SCAN_MIN_INCLINATION_ANGLE)?.toDouble() ?: 75.0,
-                slowConnectionTimeout = prefs.getString(PreferenceKey.SLOW_CONNECTION_SECONDS)?.toLong()?.seconds ?: 5.seconds,
+                    .getString(PreferenceKey.BACKGROUND_SCAN_MIN_INCLINATION_ANGLE)?.toDoubleOrNull() ?: 75.0,
+                slowConnectionTimeout = prefs.getString(PreferenceKey.SLOW_CONNECTION_SECONDS)?.toLongOrNull()?.seconds
+                    ?: 5.seconds,
                 usesGrayscaleImageForVps = prefs.getBoolean(PreferenceKey.USES_GRAYSCALE_IMAGE_FOR_VPS, false),
                 usesJpgImageForVps = prefs.getBoolean(PreferenceKey.USES_JPG_IMAGE_FOR_VPS, true),
                 jpgImageCompressionQuality = prefs
-                    .getString(PreferenceKey.JPG_IMAGE_COMPRESSION_QUALITY)?.toInt() ?: 70
+                    .getString(PreferenceKey.JPG_IMAGE_COMPRESSION_QUALITY)?.toIntOrNull() ?: 70
             ),
             VpsStateManagerConfig(
                 prefs
-                    .getString(PreferenceKey.DEGRADED_DISTANCE_THRESHOLD)?.toDouble() ?: 75.0,
+                    .getString(PreferenceKey.DEGRADED_DISTANCE_THRESHOLD)?.toDoubleOrNull() ?: 75.0,
                 prefs
-                    .getString(PreferenceKey.NOT_POSITIONING_DISTANCE_THRESHOLD)?.toDouble() ?: 150.0
+                    .getString(PreferenceKey.NOT_POSITIONING_DISTANCE_THRESHOLD)?.toDoubleOrNull() ?: 150.0
             ),
             VpsStaticPositionDetectorConfig(
-                prefs.getString(PreferenceKey.WINDOW_DURATION_SECONDS)?.toDouble()?.seconds ?: 3.seconds,
-                prefs.getString(PreferenceKey.GEOFENCE_RADIUS_METERS)?.toDouble() ?: 1.0
+                prefs.getString(PreferenceKey.WINDOW_DURATION_SECONDS)?.toDoubleOrNull()?.seconds ?: 3.seconds,
+                prefs.getString(PreferenceKey.GEOFENCE_RADIUS_METERS)?.toDoubleOrNull() ?: 1.0
             ),
             VpsConveyingDetectorConfig(
-                prefs.getString(PreferenceKey.DURATION_SECONDS)?.toLong()?.seconds ?: 3.seconds,
-                prefs.getString(PreferenceKey.ELEVATOR_BUFFER_WIDTH)?.toDouble() ?: 5.0,
+                prefs.getString(PreferenceKey.DURATION_SECONDS)?.toLongOrNull()?.seconds ?: 3.seconds,
+                prefs.getString(PreferenceKey.ELEVATOR_BUFFER_WIDTH)?.toDoubleOrNull() ?: 5.0,
                 prefs
-                    .getString(PreferenceKey.LINEAR_CONVEYING_BUFFERS_WIDTH)?.toDouble() ?: 3.0
+                    .getString(PreferenceKey.LINEAR_CONVEYING_BUFFERS_WIDTH)?.toDoubleOrNull() ?: 3.0
             )
         )
     }
@@ -137,25 +139,25 @@ object Config {
         val defaults = VpsLocalConfig()
         return VpsLocalConfig(
             minScanInterval = prefs.getString(PreferenceKey.VPS_LOCAL_MIN_SCAN_INTERVAL_MS)
-                ?.toLong()?.milliseconds ?: defaults.minScanInterval,
+                ?.toLongOrNull()?.milliseconds ?: defaults.minScanInterval,
             maxScanInterval = prefs.getString(PreferenceKey.VPS_LOCAL_MAX_SCAN_INTERVAL_MS)
-                ?.toLong()?.milliseconds ?: defaults.maxScanInterval,
+                ?.toLongOrNull()?.milliseconds ?: defaults.maxScanInterval,
             rescanDistanceMeters = prefs.getString(PreferenceKey.VPS_LOCAL_RESCAN_DISTANCE_METERS)
-                ?.toDouble() ?: defaults.rescanDistanceMeters,
+                ?.toDoubleOrNull() ?: defaults.rescanDistanceMeters,
             shortlistSize = prefs.getString(PreferenceKey.VPS_LOCAL_SHORTLIST_SIZE)
-                ?.toInt() ?: defaults.shortlistSize,
+                ?.toIntOrNull() ?: defaults.shortlistSize,
             rerankSize = prefs.getString(PreferenceKey.VPS_LOCAL_RERANK_SIZE)
-                ?.toInt() ?: defaults.rerankSize,
+                ?.toIntOrNull() ?: defaults.rerankSize,
             dominanceRatio = prefs.getString(PreferenceKey.VPS_LOCAL_DOMINANCE_RATIO)
-                ?.toDouble() ?: defaults.dominanceRatio,
+                ?.toDoubleOrNull() ?: defaults.dominanceRatio,
             minInclinationAngle = prefs.getString(PreferenceKey.VPS_LOCAL_MIN_INCLINATION_ANGLE)
-                ?.toDouble() ?: defaults.minInclinationAngle,
+                ?.toDoubleOrNull() ?: defaults.minInclinationAngle,
             stepLengthMeters = prefs.getString(PreferenceKey.VPS_LOCAL_STEP_LENGTH_METERS)
-                ?.toDouble() ?: defaults.stepLengthMeters,
+                ?.toDoubleOrNull() ?: defaults.stepLengthMeters,
             textureMaxLowTileRatio = prefs.getString(PreferenceKey.VPS_LOCAL_TEXTURE_MAX_LOW_TILE_RATIO)
-                ?.toFloat() ?: defaults.textureMaxLowTileRatio,
+                ?.toFloatOrNull() ?: defaults.textureMaxLowTileRatio,
             minSharpness = prefs.getString(PreferenceKey.VPS_LOCAL_MIN_SHARPNESS)
-                ?.toDouble() ?: defaults.minSharpness,
+                ?.toDoubleOrNull() ?: defaults.minSharpness,
             cameraAutoSwitchEnabled = prefs.getBoolean(
                 PreferenceKey.VPS_LOCAL_CAMERA_AUTO_SWITCH_ENABLED, defaults.cameraAutoSwitchEnabled
             ),

@@ -6,7 +6,6 @@
     <string name="settings_fragment_label" translatable="false">Settings Fragment</string>
     <string name="initial_fragment_label" translatable="false">Initial Fragment</string>
     <string name="samples_fragment_label" translatable="false">Samples Fragment</string>
-    <string name="pois_list_fragment_label" translatable="false">Pois List Fragment</string>
     <string name="load_map" translatable="false">Load Map</string>
     <string name="navigation_placeholder" translatable="false">Navigation info will be here</string>
     <string name="simulator_fragment_label" translatable="false">Simulator Fragment</string>
@@ -20,10 +19,6 @@
 
     <string name="apply_filter" translatable="false">Apply filter</string>
     <string name="remove_filters" translatable="false">Remove filters</string>
-    <string name="show_hidden_poi" translatable="false">Show hidden POI</string>
-    <string name="hide_random_poi" translatable="false">Hide random POI</string>
-    <string name="show_all_pois" translatable="false">Show all POIs</string>
-    <string name="hide_all_pois" translatable="false">Hide all POIs</string>
 
     <string name="add_poi" translatable="false">Add POI</string>
     <string name="remove_poi" translatable="false">Remove random POI</string>

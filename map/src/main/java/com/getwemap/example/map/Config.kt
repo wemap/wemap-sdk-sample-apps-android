@@ -7,6 +7,7 @@ import com.getwemap.example.common.CommonAppConstants
 import com.getwemap.example.common.IPreferenceKey
 import com.getwemap.example.common.getBoolean
 import com.getwemap.example.common.getString
+import com.getwemap.sdk.core.configs.Environment
 import com.getwemap.sdk.core.configs.SessionConfig
 import com.getwemap.sdk.core.location.ProjectionOptions
 import com.getwemap.sdk.map.MapSession
@@ -16,13 +17,21 @@ import kotlin.time.Duration.Companion.seconds
 
 object Config {
 
-    fun makeSessionConfig(context: Context): SessionConfig {
+    /**
+     * The session config from this app's Settings.
+     *
+     * @param environment The backend of the map data and of the itineraries alike.
+     */
+    fun makeSessionConfig(context: Context, environment: Environment): SessionConfig {
         val prefs = AppPreferences.get(context)
         return SessionConfig(
             graphProjection = if (prefs.getBoolean(PreferenceKey.IS_USER_LOCATION_PROJECTION_ON_GRAPH_ENABLED, false))
                 ProjectionOptions() else ProjectionOptions.Disabled,
             pointsOfInterestLoadingTimeout = prefs
-                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toInt()?.seconds ?: 10.seconds,
+                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toIntOrNull()?.seconds
+                ?: 10.seconds,
+            environment = environment,
+            directionsEnvironment = environment,
             isAnalyticsEnabled = prefs
                 .getBoolean(PreferenceKey.IS_ANALYTICS_ENABLED, SessionConfig().isAnalyticsEnabled)
         )
@@ -41,14 +50,17 @@ object Config {
         userLocationManager.switchesLevelsAutomatically = prefs
             .getBoolean(PreferenceKey.SWITCHES_LEVELS_AUTOMATICALLY_ON_USER_MOVEMENTS, true)
         userLocationManager.staleStateTimeout = prefs
-            .getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLong()?.seconds ?: 5.seconds
+            .getString(PreferenceKey.STALE_TIMEOUT_SECONDS)?.toLongOrNull()?.seconds ?: 5.seconds
     }
 
     fun applyAppOptions(context: Context) {
         val prefs = AppPreferences.get(context)
         with(CommonAppConstants) {
             SIMULATOR_DEVIATION_RANGE = prefs.getString(PreferenceKey.SIMULATOR_DEVIATION_RANGE)
-                ?.toDouble() ?: SIMULATOR_DEVIATION_RANGE
+                ?.toDoubleOrNull()
+                // The simulator draws from -range/2..range/2, which a negative range would reverse
+                ?.takeIf { it.isFinite() && it >= 0 }
+                ?: DEFAULT_SIMULATOR_DEVIATION_RANGE
         }
     }
 }

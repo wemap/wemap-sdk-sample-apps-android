@@ -53,8 +53,8 @@ class SamplesRecyclerViewAdapter(
             ),
             Pair(
                 "Points of interest",
-                "Filters POIs by tag, hides and shows them, selects them, and lists them by distance or " +
-                    "travel time"
+                "Lists the map's POIs in a sheet to search and sort by distance or travel time; selects, " +
+                    "highlights, hides and filters them by tag, and frames the highlighted ones"
             ),
             Pair(
                 "Navigation",

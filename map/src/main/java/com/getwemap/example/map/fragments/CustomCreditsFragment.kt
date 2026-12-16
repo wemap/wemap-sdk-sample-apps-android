@@ -11,6 +11,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.map.SessionViewModel
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.map.R
 import com.getwemap.example.map.databinding.FragmentCustomCreditsBinding
 import com.getwemap.example.map.insetOrnamentsClearOfBars
@@ -50,7 +51,7 @@ class CustomCreditsFragment : Fragment() {
         // WemapMapView drives its own MapLibre lifecycle from the fragment's ViewTree lifecycle owner.
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
                 customizeMapOrnaments()

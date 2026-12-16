@@ -8,6 +8,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.map.GlobalOptions
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.map.databinding.FragmentNavigationBinding
 import com.getwemap.example.map.insetOverlayClearOfBars
 import com.getwemap.sdk.core.awaitLoaded
@@ -82,7 +83,7 @@ class NavigationFragment : MapFragment() {
         buttonRemoveUserCreatedAnnotations.setOnClickListener { removeUserCreatedAnnotations() }
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
                 onMapLoaded(mapView.map, mapView.map.style!!)
@@ -117,7 +118,7 @@ class NavigationFragment : MapFragment() {
     private fun onMapLoaded(map: MapLibreMap, style: Style) {
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.itineraryManager.searchRuleNames()
             }.onSuccess {
                 println("Available rule names - $it")
@@ -169,7 +170,7 @@ class NavigationFragment : MapFragment() {
         }
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 navigationManager.startNavigation(
                     origin, destination,
                     options = navOptions,

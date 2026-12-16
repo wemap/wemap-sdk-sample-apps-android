@@ -16,6 +16,7 @@ import androidx.navigation.fragment.findNavController
 import com.getwemap.example.common.Constants
 import com.getwemap.example.common.SessionViewModel
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.positioning.ar.Config
 import com.getwemap.example.positioning.ar.R
 import com.getwemap.example.positioning.ar.databinding.FragmentInitialBinding
@@ -54,15 +55,17 @@ class InitialFragment : Fragment(), MenuProvider {
     }
 
     private fun loadMap() {
-        val text = mapIdTextView.text.toString()
-        val id = text.toIntOrNull()
-            ?: return println("Failed to get int ID from - '$text'")
+        val id = mapIdTextView.text.toString().toIntOrNull()
+        if (id == null) {
+            Snackbar.make(binding.root, "Enter a valid map id", Snackbar.LENGTH_LONG).multiline().show()
+            return
+        }
 
         if (request?.isActive == true)
             return
 
         request = lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 CoreSession.create(requireContext(), id, Constants.TOKEN, Config.makeSessionConfig(requireContext()))
             }.onSuccess {
                 println("Created session - $it")

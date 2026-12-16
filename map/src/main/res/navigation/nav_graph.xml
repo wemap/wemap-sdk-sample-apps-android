@@ -58,11 +58,7 @@
         android:id="@+id/PoisFragment"
         android:name="com.getwemap.example.map.fragments.PoisFragment"
         android:label="@string/pois_fragment_label"
-        tools:layout="@layout/fragment_pois">
-        <action
-            android:id="@+id/action_PoisFragment_to_PoisListFragment"
-            app:destination="@id/PoisListFragment" />
-    </fragment>
+        tools:layout="@layout/fragment_pois" />
 
     <fragment
         android:id="@+id/NavigationFragment"
@@ -90,11 +86,6 @@
         android:id="@+id/SettingsFragment"
         android:name="com.getwemap.example.map.fragments.SettingsFragment"
         android:label="@string/settings_fragment_label" />
-
-    <fragment
-        android:id="@+id/PoisListFragment"
-        android:name="com.getwemap.example.map.fragments.PoisListFragment"
-        android:label="@string/pois_list_fragment_label" />
 
     <fragment
         android:id="@+id/CustomCreditsFragment"

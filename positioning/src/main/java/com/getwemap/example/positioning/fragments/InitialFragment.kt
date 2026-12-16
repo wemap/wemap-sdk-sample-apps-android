@@ -12,6 +12,7 @@ import androidx.navigation.fragment.findNavController
 import com.getwemap.example.common.Constants
 import com.getwemap.example.common.SessionViewModel
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.positioning.Config
 import com.getwemap.example.positioning.R
 import com.getwemap.example.positioning.databinding.FragmentInitialBinding
@@ -55,7 +56,13 @@ class InitialFragment : Fragment() {
     }
 
     private fun checkAvailability() {
+        val askedFrom = binding
         VpsARCoreLocationSource.checkAvailabilityAsync(requireContext()) { availability ->
+            // The answer can come after this screen's view is gone, when its tap no longer counts even if the
+            // screen is back with a new one
+            if (_binding !== askedFrom)
+                return@checkAvailabilityAsync
+
             when (availability) {
                 SUPPORTED_INSTALLED -> loadMap()
                 SUPPORTED_NOT_INSTALLED ->  installARCore()
@@ -90,15 +97,17 @@ class InitialFragment : Fragment() {
     }
 
     private fun loadMap() {
-        val text = mapIdTextView.text.toString()
-        val id = text.toIntOrNull()
-            ?: return println("Failed to get int ID from - '$text'")
+        val id = mapIdTextView.text.toString().toIntOrNull()
+        if (id == null) {
+            Snackbar.make(binding.root, "Enter a valid map id", Snackbar.LENGTH_LONG).multiline().show()
+            return
+        }
 
         if (request?.isActive == true)
             return
 
         request = lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 CoreSession.create(requireContext(), id, Constants.TOKEN, Config.makeSessionConfig(requireContext()))
             }.onSuccess {
                 showMap(it)

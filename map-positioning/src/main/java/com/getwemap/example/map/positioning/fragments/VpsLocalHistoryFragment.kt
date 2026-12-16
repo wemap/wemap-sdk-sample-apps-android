@@ -12,10 +12,11 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.getwemap.example.common.Constants
+import com.getwemap.example.common.map.PackdataStore
 import com.getwemap.example.common.map.SessionViewModel
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.map.positioning.Config
-import com.getwemap.example.map.positioning.PackdataStore
 import com.getwemap.example.map.positioning.R
 import com.getwemap.example.map.positioning.VpsLocalSessionHistory
 import com.getwemap.example.map.positioning.databinding.FragmentVpsLocalHistoryBinding
@@ -93,13 +94,12 @@ class VpsLocalHistoryFragment : Fragment() {
         }
         sessionJob?.cancel()
         sessionJob = viewLifecycleOwner.lifecycleScope.launch {
-            try {
+            runSuspendCatching {
+                val config = Config.makeSessionConfig(requireContext())
                 val mapSession = if (isOffline)
-                    PackdataStore.createSession(requireContext(), session.mapId)
+                    PackdataStore.createSession(requireContext(), session.mapId, config)
                 else
-                    MapSession.create(
-                        requireContext(), session.mapId, Constants.TOKEN, Config.makeSessionConfig(requireContext())
-                    )
+                    MapSession.create(requireContext(), session.mapId, Constants.TOKEN, config)
                 sessionViewModel.replace(mapSession)
                 findNavController().navigate(
                     R.id.action_VpsLocalHistoryFragment_to_VpsLocalHistoryMapFragment,
@@ -107,10 +107,10 @@ class VpsLocalHistoryFragment : Fragment() {
                         putString(VpsLocalHistoryMapFragment.ARG_SESSION_FILE, session.file.absolutePath)
                     },
                 )
-            } catch (e: Exception) {
+            }.onFailure {
                 Snackbar.make(
                     binding.root,
-                    "Failed to create session with error - ${e.message}",
+                    "Failed to create session with error - ${it.message}",
                     Snackbar.LENGTH_LONG,
                 ).multiline().show()
             }

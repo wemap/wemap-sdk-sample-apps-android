@@ -16,7 +16,8 @@ object Config {
         val prefs = AppPreferences.get(context)
         return SessionConfig(
             pointsOfInterestLoadingTimeout = prefs
-                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toInt()?.seconds ?: 10.seconds,
+                .getString(PreferenceKey.POINTS_OF_INTEREST_LOADING_TIMEOUT_SECONDS)?.toIntOrNull()?.seconds
+                ?: 10.seconds,
             isAnalyticsEnabled = prefs
                 .getBoolean(PreferenceKey.IS_ANALYTICS_ENABLED, SessionConfig().isAnalyticsEnabled)
         )
@@ -26,7 +27,7 @@ object Config {
     fun applyARNavigationSettings(context: Context, navigationManager: ARNavigationManager) {
         val prefs = AppPreferences.get(context)
         val rawVisibilityDistance = prefs
-            .getString(PreferenceKey.NAVIGATION_VISIBILITY_DISTANCE)?.toDouble() ?: 10.0
+            .getString(PreferenceKey.NAVIGATION_VISIBILITY_DISTANCE)?.toDoubleOrNull() ?: 10.0
         navigationManager.style = ARNavigationStyle(
             visibilityDistance = if (rawVisibilityDistance == 10.0) null else rawVisibilityDistance
         )

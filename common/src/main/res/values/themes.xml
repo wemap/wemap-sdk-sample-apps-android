@@ -17,5 +17,15 @@
 
     <style name="Theme.WemapSDK.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
 
-    <style name="Theme.WemapSDK.PopupOverlay" parent="ThemeOverlay.AppCompat.Light" />
+    <!-- `DayNight`, not `Light`: the menu's background follows the app theme whatever this overlay says, so a
+         light overlay draws dark text on the dark theme's dark menu. -->
+    <style name="Theme.WemapSDK.PopupOverlay" parent="ThemeOverlay.AppCompat.DayNight">
+        <item name="checkboxStyle">@style/Widget.WemapSDK.PopupCheckBox</item>
+    </style>
+
+    <!-- A menu's checkbox and radio button have no text. `MaterialCheckBox` centers its box in its 48dp then,
+         `MaterialRadioButton` keeps its circle at the start: the two stood 8dp apart in one menu. -->
+    <style name="Widget.WemapSDK.PopupCheckBox" parent="Widget.MaterialComponents.CompoundButton.CheckBox">
+        <item name="centerIfNoTextEnabled">false</item>
+    </style>
 </resources>

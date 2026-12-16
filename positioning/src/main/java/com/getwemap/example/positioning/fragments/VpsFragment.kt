@@ -13,12 +13,14 @@ import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.PermissionHelper
 import com.getwemap.example.common.SessionViewModel
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.positioning.databinding.FragmentVpsBinding
 import com.getwemap.sdk.core.CoreSession
 import com.getwemap.sdk.core.extensions.Location
 import com.getwemap.sdk.core.helpers.Logger
 import com.getwemap.sdk.core.location.attitudes
 import com.getwemap.sdk.core.location.coordinates
+import com.getwemap.sdk.core.location.deinit
 import com.getwemap.sdk.core.location.errors
 import com.getwemap.sdk.core.location.start
 import com.getwemap.sdk.core.location.stop
@@ -186,7 +188,7 @@ class VpsFragment : Fragment() {
 
         val itineraryProvider = session.itineraryProvider
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 itineraryProvider.itineraries(origin, destination)
             }.onSuccess {
                 vpsLocationSource.itinerary = it.first()
@@ -284,6 +286,7 @@ class VpsFragment : Fragment() {
         println("onDestroyView")
         super.onDestroyView()
         vpsLocationSource.unbind()
+        vpsLocationSource.deinit()
         _binding = null
     }
     // endregion Lifecycle

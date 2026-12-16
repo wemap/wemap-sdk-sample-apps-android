@@ -29,6 +29,7 @@ import com.getwemap.example.common.HapticGenerator
 import com.getwemap.example.common.PermissionHelper
 import com.getwemap.example.common.map.SessionViewModel
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.common.setSurfaceVisible
 import com.getwemap.example.map.positioning.AppConstants
 import com.getwemap.example.map.positioning.Config
@@ -181,7 +182,7 @@ class MapVpsLocalFragment : Fragment() {
         binding.locateMe.isEnabled = false
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
                 // applyVpsLocalUserLocationSettings, not applyUserLocationSettings: offline fixes are sparse, so
@@ -304,7 +305,7 @@ class MapVpsLocalFragment : Fragment() {
         val message = message ?: "In order to be localized we will use your camera"
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 checkLocationSource(message)
             }.onSuccess {
                 startScan()
@@ -618,7 +619,7 @@ class MapVpsLocalFragment : Fragment() {
 
     private fun askToContinue() {
         scanningTimerJob = lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 AlertFactory.showSimpleAlert(
                     requireContext(), "We cannot localize you. Do you want to continue to try?",
                     "You decided to get back to the map", "Continue", "Back to map"

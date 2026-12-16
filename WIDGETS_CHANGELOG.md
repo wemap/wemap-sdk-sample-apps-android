@@ -6,6 +6,21 @@ its API. Each release names the Wemap SDKs release it is built against, whose ch
 
 ---
 
+## 0.4.0
+
+### Changed
+
+* Widgets(Map): the widgets work with any `com.getwemap.sdk:map` release of the minor named under Dependencies, from
+  the oldest one named there — any 1.1.x from 1.1.0 — instead of one release taken as a minimum, so a base SDK patch
+  no longer waits for a widgets release; an app that declares only the widgets gets the default release named there,
+  and a later minor — declared by the app or pulled by another library — fails dependency resolution instead of
+  crashing at run time: move the widgets with it
+
+### Dependencies
+
+* Requires Wemap SDKs 1.1.0 (`com.getwemap.sdk:map`) or any later 1.1.x, 1.1.0 by default; checked against 1.1.0
+* Compose BOM 2026.09.00
+
 ## 0.3.0
 
 ### Added

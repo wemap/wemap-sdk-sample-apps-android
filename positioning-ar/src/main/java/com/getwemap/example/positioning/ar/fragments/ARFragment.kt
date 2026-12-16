@@ -6,6 +6,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.getwemap.example.common.SessionViewModel
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.positioning.ar.Config
 import com.getwemap.sdk.core.CoreSession
 import com.getwemap.sdk.core.awaitLoaded
@@ -30,7 +31,7 @@ abstract class ARFragment : Fragment() {
         session = sessionViewModel.session!!
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 geoARView.awaitLoaded()
             }.onSuccess {
                 Config.applyARNavigationSettings(requireContext(), navigationManager)

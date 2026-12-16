@@ -9,8 +9,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.getwemap.example.common.PermissionHelper
 import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.positioning.ar.LocationSourceType
 import com.getwemap.example.positioning.ar.databinding.FragmentGenericLsBinding
+import com.getwemap.sdk.core.location.LocationSource
+import com.getwemap.sdk.core.location.deinit
 import com.getwemap.sdk.core.location.simulation.SimulationOptions
 import com.getwemap.sdk.core.location.simulation.SimulatorLocationSource
 import com.getwemap.sdk.core.model.entities.PointOfInterest
@@ -22,6 +25,7 @@ import com.getwemap.sdk.positioning.fusedgms.GmsFusedLocationSource
 import com.getwemap.sdk.positioning.gps.GpsLocationSource
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class GenericLSFragment: ARFragment() {
@@ -38,6 +42,11 @@ class GenericLSFragment: ARFragment() {
 
     private val simulator: SimulatorLocationSource?
         get() = locationManager.locationSource as? SimulatorLocationSource
+
+    /** The source this view gave to the session, released with it. */
+    private var installedSource: LocationSource? = null
+
+    private var navigationStart: Job? = null
 
     private lateinit var permissionHelper: PermissionHelper
     private var snackbar: Snackbar? = null
@@ -78,7 +87,7 @@ class GenericLSFragment: ARFragment() {
     }
 
     private fun setupLocationSource() {
-        locationManager.locationSource = when (locationSource) {
+        val source = when (locationSource) {
             LocationSourceType.SIMULATOR ->
                 SimulatorLocationSource(session, SimulationOptions(altitude = 1.6)).apply {
                     setCoordinates(listOf(session.mapCenter), sample = false)
@@ -93,6 +102,8 @@ class GenericLSFragment: ARFragment() {
             LocationSourceType.VPS ->
                 throw IllegalArgumentException("$locationSource has its own screen")
         }
+        installedSource = source
+        locationManager.locationSource = source
 
         snackbar = Snackbar.make(geoARView, "Searching for your location...", Snackbar.LENGTH_INDEFINITE)
             .also { it.show() }
@@ -115,18 +126,20 @@ class GenericLSFragment: ARFragment() {
             return
         }
 
-        startNavigationButton.isEnabled = false
-
-        lifecycleScope.launch {
-            runCatching {
+        navigationStart = lifecycleScope.launch {
+            runSuspendCatching {
                 navigationManager.startNavigation(destination = selectedPoi.coordinate)
             }.onSuccess {
                 simulator?.setItinerary(it.itinerary)
-                updateNavButtons()
             }.onFailure {
-                updateNavButtons()
+                val text = "Failed to start navigation with error - $it"
+                Snackbar.make(geoARView, text, Snackbar.LENGTH_LONG).multiline().show()
             }
+            // Not reached once cancelled: the view is gone then
+            navigationStart = null
+            updateNavButtons()
         }
+        updateNavButtons()
     }
 
     private fun stopNavigation() {
@@ -221,7 +234,8 @@ class GenericLSFragment: ARFragment() {
     }
 
     private fun updateNavButtons() {
-        startNavigationButton.isEnabled = pointOfInterestManager.getSelectedPoi() != null && !navigationManager.hasActiveNavigation
+        startNavigationButton.isEnabled = pointOfInterestManager.getSelectedPoi() != null &&
+                !navigationManager.hasActiveNavigation && navigationStart?.isActive != true
         stopNavigationButton.isEnabled = navigationManager.hasActiveNavigation
     }
 
@@ -251,6 +265,8 @@ class GenericLSFragment: ARFragment() {
     // region Lifecycle
     override fun onDestroyView() {
         super.onDestroyView()
+        installedSource?.deinit()
+        installedSource = null
         _binding = null
     }
     // endregion Lifecycle

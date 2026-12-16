@@ -34,16 +34,16 @@ object GlobalOptions {
             .getBoolean(NavigationPreferenceKey.IS_USER_LOCATION_PROJECTION_ON_ITINERARY_ENABLED, true)
         return NavigationOptions(
             arrivedDistanceThreshold = prefs.getString(NavigationPreferenceKey.ARRIVED_DISTANCE_THRESHOLD)
-                ?.toDouble() ?: 15.0,
+                ?.toDoubleOrNull() ?: 15.0,
             projection = if (projectsOnItinerary) ProjectionOptions() else ProjectionOptions.Disabled,
             recalculation = RecalculationOptions(
                 isEnabled = prefs.getBoolean(NavigationPreferenceKey.IS_ITINERARY_RECALCULATION_ENABLED, true),
                 indoorOffRouteDistance = prefs.getString(NavigationPreferenceKey.USER_POSITION_THRESHOLD)
-                    ?.toDouble() ?: defaults.indoorOffRouteDistance,
+                    ?.toDoubleOrNull() ?: defaults.indoorOffRouteDistance,
                 minimumInterval = prefs.getString(NavigationPreferenceKey.NAVIGATION_RECALCULATION_TIME_INTERVAL)
-                    ?.toLong()?.seconds ?: defaults.minimumInterval,
+                    ?.toLongOrNull()?.seconds ?: defaults.minimumInterval,
                 outdoorOffRouteDistance = prefs.getString(NavigationPreferenceKey.OUTDOOR_OFF_ROUTE_DISTANCE)
-                    ?.toDouble() ?: defaults.outdoorOffRouteDistance
+                    ?.toDoubleOrNull() ?: defaults.outdoorOffRouteDistance
             )
         )
     }

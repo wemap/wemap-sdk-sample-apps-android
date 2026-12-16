@@ -5,6 +5,37 @@ This log covers the **Wemap SDKs for Android** the sample apps depend on. The sa
 
 ---
 
+## 1.1.0
+
+### Added
+
+* Map: `MapPointOfInterestManager` highlights several POIs at once in the map style's highlighted layers, with
+  `highlightPois`, `unhighlightPois`, `highlightPoisByIds`, `unhighlightPoisByIds`, `unhighlightAllPois()` and
+  `getHighlightedPois()`
+* Map: a collection of POIs gives its `coordinateBounds`, to frame them on the map
+* Core+Map: `PackdataService.startPackdataDownload()` returns an `OperationHandle` that reports the bytes received
+  and the size of a packdata download, gives the `Packdata` and cancels the download
+
+### Changed
+
+* Map: a downloaded packdata is at `<cache directory>/packdata-<map id>.zip`, where the next download of the map
+  replaces it, instead of in a new temporary file each time; `Packdata.fileName` is the server's name without any
+  directory
+* Core: a map loads up to 2000 of its POIs instead of 1000
+* SDKs: map widgets before 0.4.0 are refused — an app pairing `map-widgets` 0.3.0 with these SDKs fails dependency
+  resolution, saying to move to `map-widgets` 0.4.0 or later, instead of risking a crash at run time
+* SDKs: the base modules resolve to one version in an app — the newest one declared brings the others up to its
+  release, unless the app pins one with `strictly`
+* Pos(VPS Local): `com.getwemap.sdk.positioning:wemap-vps-local` is `1.0.0-alpha.7` — still on its own
+  `-alpha.N` version, so update it by that version
+
+### Fixed
+
+* Map: a cancelled packdata download stops at once, and a cancelled or failed one leaves no file in the cache
+  directory
+* Map: the room of a POI is drawn as selected as soon as the POI is selected, not at the next level change
+* Map: the room of a selected, hidden or filtered-out POI stays drawn after a level change
+
 ## 1.0.0
 
 ### Breaking changes

@@ -1,16 +1,15 @@
 package com.getwemap.example.map.positioning.fragments
 
-import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.annotation.SuppressLint
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import com.getwemap.example.common.PermissionHelper
 import com.getwemap.example.common.map.SessionViewModel
+import com.getwemap.example.common.multiline
+import com.getwemap.example.common.runSuspendCatching
 import com.getwemap.example.map.positioning.Config
 import com.getwemap.sdk.core.awaitLoaded
 import com.getwemap.sdk.map.MapSession
@@ -32,14 +31,10 @@ abstract class BaseFragment : Fragment() {
 
     private val buildingManager get() = mapView.buildingManager
 
-    protected val activityResultLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
-        if (isGranted) {
-            checkPermissionsAndSetupLocationSource()
-        } else {
-            val text = "In order to make sample app work properly you have to accept required permission"
-            Snackbar.make(mapView, text, Snackbar.LENGTH_LONG).show()
-        }
-    }
+    /** The permissions the location source needs, empty when it needs none. */
+    protected abstract val requiredPermissions: List<String>
+
+    private val permissionHelper = PermissionHelper(this)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -48,7 +43,7 @@ abstract class BaseFragment : Fragment() {
         Config.configureMapView(mapView, session, requireContext())
 
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 mapView.awaitLoaded()
             }.onSuccess {
                 Config.applyUserLocationSettings(requireContext(), mapView.userLocationManager)
@@ -61,15 +56,16 @@ abstract class BaseFragment : Fragment() {
         }
     }
 
-    protected abstract fun checkPermissionsAndSetupLocationSource()
-
-    protected fun checkGpsPermission(): Boolean {
-        return if (ContextCompat.checkSelfPermission(requireContext(), ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            activityResultLauncher.launch(ACCESS_FINE_LOCATION)
-            false
-        } else {
-            true
-        }
+    private fun checkPermissionsAndSetupLocationSource() {
+        permissionHelper
+            .request(requiredPermissions) { _, denied ->
+                if (denied.isEmpty()) {
+                    setupLocationSource()
+                } else {
+                    val text = "In order to make sample app work properly you have to accept required permission"
+                    Snackbar.make(mapView, text, Snackbar.LENGTH_LONG).multiline().show()
+                }
+            }
     }
 
     @SuppressLint("MissingPermission")
